@@ -8,6 +8,7 @@
 import base64
 import datetime as dt
 import json
+import re
 import os
 import secrets
 import sys
@@ -32,6 +33,8 @@ DEFAULTS = {
     "confirm": True,       # 本番で買う前に、買う舟券をパネルに出して「購入する」を押すまで待つ (毎日の自動実行も)
     "headless": True,      # Edge の画面を出さずに動かす
     "port": 8766,
+    "notify_toast": True,  # 買えなかったとき、このパソコンの右下に通知を出す (Windows)
+    "notify_topic": "",    # 買えなかったとき、スマホにも通知する ntfy のトピック名 (空なら送らない)
 }
 
 PANELS = 3  # 投票パネルの数
@@ -291,6 +294,10 @@ def save_settings(new):
                     p[k] = _typed(v, new[k])
         for i, p in enumerate(panels, 1):
             _check_panel(p, i)
+        t = str(d.get("notify_topic") or "").strip()
+        if t and not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", t):
+            raise ValueError("通知のトピック名は英数字・- ・_ で6〜64文字にしてください")
+        d["notify_topic"] = t
         if d.get("mode") not in ("test", "live"):
             d["mode"] = "test"
         for k in LEGACY_PANEL_KEYS + ("cap", "month_cap"):  # 投票パネルに引き継いだ・やめた全体の上限は消す

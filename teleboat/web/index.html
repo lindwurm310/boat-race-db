@@ -49,6 +49,9 @@ th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); 
 th { color:var(--mut); font-weight:600; }
 td.n, th.n { text-align:right; }
 .plus { color:var(--ok); } .minus { color:var(--ng); }
+.alert { display:flex; gap:12px; align-items:center; justify-content:space-between; background:#fde8e6; color:#8a1c12; border:1px solid #f3b4ad; border-radius:12px; padding:12px 14px; margin:0 0 12px; }
+.alert.wait { background:#fff5e0; color:#7a4b00; border-color:#f2d29b; }
+.alert button { min-height:40px; padding:8px 14px; background:#fff; white-space:nowrap; flex-shrink:0; }
 #log { background:#0e1116; color:#d6dde6; border-radius:10px; padding:10px; font:12px/1.5 ui-monospace, Menlo, Consolas, monospace; height:320px; overflow:auto; white-space:pre-wrap; word-break:break-all; }
 #shot { width:100%; border-radius:10px; border:1px solid var(--line); background:var(--bg); min-height:120px; }
 label { display:block; font-size:14px; color:var(--mut); }
@@ -67,6 +70,7 @@ select { max-width:100%; text-overflow:ellipsis; }
 </head>
 <body>
 <main>
+  <div id="alerts"></div>
   <nav class="tabs" id="tabs">
     <button data-tab="0">メイン</button>
     <button data-tab="1"><span class="dot"></span><span class="tn">投票パネル1</span></button>
@@ -125,7 +129,11 @@ select { max-width:100%; text-overflow:ellipsis; }
           <label class="chk"><input id="deposit_on" type="checkbox"> 残高が足りなければ不足分を入金する（本番のみ）</label>
           <label class="chk"><input id="confirm_on" type="checkbox"> 毎日の自動実行が本番のとき、買う前に買う舟券を出して確認する（手で押した「本番実行」はいつも確認を出します）</label>
           <label class="chk"><input id="headless" type="checkbox"> Edge の画面を出さずに動かす</label>
+          <label class="chk"><input id="notify_toast" type="checkbox"> 買えなかったとき・確認待ちのとき、このパソコンの右下に通知を出す</label>
+          <label>スマホにも通知する（ntfy アプリのトピック名。空なら送らない）<input id="notify_topic" autocomplete="off" placeholder="例: boat-aki-7k3x9q"></label>
+          <div class="row"><button type="button" id="notifyAsk" style="min-height:44px">このブラウザで通知を受け取る</button><span class="msg" id="notifyMsg"></span></div>
         </div>
+        <p class="msg">スマホの通知: スマホに「ntfy」アプリを入れ、同じトピック名を購読すると届きます。トピック名は他の人に推測されにくい名前にしてください（通知の文には舟券と金額が入ります。パスワードは入りません）。</p>
         <p class="msg">ログイン情報はこのパソコンの中にだけ暗号化して保存します。空のままの欄は今の値を使います。</p>
         <div class="grid2">
           <label>加入者番号 <span id="s_memberNo"></span><input id="memberNo" autocomplete="off" inputmode="numeric"></label>
@@ -226,12 +234,22 @@ select { max-width:100%; text-overflow:ellipsis; }
   </section>
 
   <section class="card">
-    <h2 id="logTitle">ログ</h2>
-    <div id="log"></div>
+    <div class="row" style="justify-content:space-between"><h2 id="logTitle" style="margin:0">ログ</h2>
+      <button id="logCopy" type="button" style="min-height:40px;padding:8px 14px">ログをコピー</button></div>
+    <div id="log" style="margin-top:10px"></div>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
+async function copyText(text) {
+  // https (外出先) なら clipboard、http (家の中) は選んでコピーする方法で
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "-1000px";
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); return ok;
+}
 const yen = (n) => (n || 0).toLocaleString() + "円";
 const sign = (n) => (n > 0 ? "+" : "") + (n || 0).toLocaleString() + "円";
 const roi = (pay, stake) => stake ? Math.round(pay / stake * 100) + "%" : "-";
@@ -272,6 +290,17 @@ function showTab(i) {
   } else { loadPlan(); loadAll(); }
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => showTab(+b.dataset.tab));
+$("notifyAsk").onclick = async () => {
+  if (!window.Notification || !window.isSecureContext) { $("notifyMsg").textContent = "このブラウザ・この URL（http）では使えません。外出先用の https の URL で開くと使えます"; return; }
+  const p = await Notification.requestPermission();
+  $("notifyMsg").textContent = p === "granted" ? "このブラウザでパネルを開いている間、通知を出します" : "通知が許可されませんでした";
+};
+$("logCopy").onclick = async () => {
+  const b = $("logCopy"), text = $("log").textContent || "";
+  const ok = text && await copyText(text);
+  b.textContent = ok ? "コピーしました" : "コピーできませんでした";
+  setTimeout(() => b.textContent = "ログをコピー", 2000);
+};
 
 function sched(ms) { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, ms); }
 async function refresh() {
@@ -319,11 +348,12 @@ async function refresh() {
   $("s_panel").textContent = st.panel_pw_set ? "（設定済み）" : "（未設定）";
   if (!filled) {
     filled = true;
-    $("deposit_on").checked = st.deposit; $("confirm_on").checked = st.confirm !== false; $("headless").checked = st.headless;
+    $("notify_toast").checked = st.notify_toast !== false; $("notify_topic").value = st.notify_topic || ""; $("deposit_on").checked = st.deposit; $("confirm_on").checked = st.confirm !== false; $("headless").checked = st.headless;
     if (!Object.values(st.secrets_set).every(Boolean)) $("setBox").open = true;
   }
   if (tab && pFilled !== tab) fillPanel();
   showApprovals(s.today.approvals || {});
+  showAlerts(s.today.alerts || []);
   sched(s.running ? 2000 : 6000);
 }
 
@@ -394,6 +424,19 @@ async function run(mode) {
   sched(500);
 }
 let apKey = "";
+let seenAlerts = null;
+function showAlerts(list) {
+  // 買えなかったとき・確認待ちのときの赤い帯 (今日の分。「閉じる」で消える)
+  const open = list.filter((a) => !a.ok && (!tab || !a.panels.length || a.panels.includes(tab)));
+  $("alerts").innerHTML = open.map((a) => `<div class="alert ${a.kind === "wait" ? "wait" : ""}"><div><b>${a.kind === "wait" ? "確認待ち" : "買えませんでした"}</b> ${a.at}<br>${esc(a.text)}</div>` +
+    `<button type="button" data-id="${a.id}">閉じる</button></div>`).join("");
+  $("alerts").querySelectorAll("button").forEach((b) => b.onclick = async () => { await api("/api/alert_ok", {id: b.dataset.id}); sched(100); });
+  // ブラウザの通知 (外出先の https で、許可したときだけ)
+  const ids = list.map((a) => a.id);
+  if (seenAlerts && window.Notification && Notification.permission === "granted")
+    list.filter((a) => !seenAlerts.includes(a.id) && !a.ok).forEach((a) => { try { new Notification("自動投票パネル", {body: a.text}); } catch (e) {} });
+  seenAlerts = ids;
+}
 function showApprovals(aps) {
   const list = Object.values(aps).filter((ap) => !tab || ap.panel === tab).sort((a, b) => a.panel - b.panel);
   const key = list.map((ap) => ap.id).join(",") + "|" + tab;
@@ -461,7 +504,8 @@ async function loadResults() {
 
 // ---- 全体の設定 ----
 $("save").onclick = async () => {
-  const body = {deposit: $("deposit_on").checked, confirm: $("confirm_on").checked, headless: $("headless").checked};
+  const body = {deposit: $("deposit_on").checked, confirm: $("confirm_on").checked, headless: $("headless").checked,
+    notify_toast: $("notify_toast").checked, notify_topic: $("notify_topic").value.trim()};
   for (const k of ["memberNo", "pin", "authPassword", "betPassword"]) if ($(k).value.trim()) body[k] = $(k).value.trim();
   if ($("panel_password").value) body.panel_password = $("panel_password").value;
   try {

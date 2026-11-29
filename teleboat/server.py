@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import traceback
+import urllib.request
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -71,6 +72,46 @@ class App:
         if panels:
             return tuple(sorted(panels))
         return tuple(self.run_panels) if self.run_panels and self.running() else None
+
+    # ---- 買えなかったときの通知 ----
+    # パネルの上に赤い帯で出す (今日の分。「閉じる」で消える)。このパソコンの右下の通知と、設定すればスマホ (ntfy) にも送る
+    def alert(self, text, panels=None, kind="error"):
+        try:
+            st = store.load_state()
+            st.setdefault("alerts", []).append({"id": secrets.token_hex(4), "at": dt.datetime.now().strftime("%H:%M"),
+                                                "panels": list(panels or []), "kind": kind, "text": text[:300]})
+            st["alerts"] = st["alerts"][-30:]
+            store.save_state(st)
+        except Exception as e:
+            self.log(f"(通知を記録できませんでした: {e})")
+        threading.Thread(target=self._push, args=(text,), daemon=True).start()
+
+    def _push(self, text):
+        s = store.load_settings()
+        title = "自動投票パネル"
+        if s.get("notify_toast", True) and os.name == "nt":
+            try:
+                import subprocess
+                ps = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+                      "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+                      "$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode($env:TB_TITLE)) > $null;"
+                      "$x.Item(1).AppendChild($t.CreateTextNode($env:TB_TEXT)) > $null;"
+                      "$n = [Windows.UI.Notifications.ToastNotification]::new($t);"
+                      "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
+                      "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show($n)")
+                subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], timeout=30,
+                               env=dict(os.environ, TB_TITLE=title, TB_TEXT=text[:200]),
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True)
+            except Exception as e:
+                self.log(f"(パソコンの通知を出せませんでした: {e})")
+        topic = s.get("notify_topic")
+        if topic:
+            try:
+                req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode("utf-8"), method="POST",
+                                             headers={"Title": "Teleboat panel", "Priority": "high", "Tags": "warning"})
+                urllib.request.urlopen(req, timeout=20).read()
+            except Exception as e:
+                self.log(f"(スマホへの通知を送れませんでした: {e})")
 
     def log(self, msg, panels=None):
         tag = self.panels_for(panels)
@@ -176,6 +217,8 @@ class App:
             self.log(f"購入前の確認 ({why}): この舟券を買います " + "、".join(f"{x['venue']}{x['rno']}R {bot.tname(x)} {x['stake']:,}円" for x in rows) +
                      f" ・合計 {ap['total']:,}円。パネルで「購入する」を押すと買います", [i])
         store.save_state(st)
+        if made and "自動" in why:
+            self.alert(f"{'・'.join(made)}: 購入の確認待ちです。パネルで「購入する」を押すまで買いません", panels, "wait")
         if not made:
             return False, "今買える買い目がありません" + (f" ({'、'.join(empty)})" if empty else "")
         return True, f"買う舟券を出しました ({'、'.join(made)})。確かめて「購入する」を押してください"
@@ -243,6 +286,9 @@ class App:
             self.last["panels"] = list(self.run_panels or [])
             self.last["sec"] = int(time.time() - t0)
             self.log(f"===== 終わり ({self.last['result']}・{self.last['sec']}秒)")
+            if self.last["result"].startswith("エラー") and (mode == "live" or "自動" in why):
+                names = "・".join(store.panel_name(s["panels"][i - 1], i) for i in (self.run_panels or [])) or "自動投票"
+                self.alert(f"{names}: 買えませんでした ({why})。{self.last['result'][:150]}", self.run_panels)
             self.current = None
             threading.Thread(target=self.next_in_queue, daemon=True).start()
 
@@ -261,13 +307,14 @@ class App:
             self.retries = [r for r in self.retries if r["panels"] != panels]
             if now - first > dt.timedelta(hours=self.RETRY_HOURS):
                 self.log(f"受付時間外のまま {self.RETRY_HOURS}時間たったので、やり直しをやめます", panels)
+                self.alert(f"テレボートの受付時間外のまま {self.RETRY_HOURS}時間たったので、買えませんでした ({why})", panels)
                 return
             at = now + dt.timedelta(minutes=self.RETRY_MIN)
             if at.date() != now.date():
                 self.log("日が変わるので、やり直しはしません", panels)
                 return
             self.retries.append({"at": at, "first": first, "mode": mode, "why": why, "only": only, "panels": panels})
-        self.log(f"テレボートの受付が始まったら自動でやり直します (予約。次は {at:%H:%M}。やめるときは「停止」)", panels)
+        self.log(f"テレボートの受付・発売が始まったら自動でやり直します (予約。次は {at:%H:%M}。やめるときは「停止」)", panels)
 
     def due_retries(self):
         now = dt.datetime.now()
@@ -928,6 +975,13 @@ def make_handler(app):
                     st.pop("deposit_pending", None)
                     store.save_state(st)
                     app.log(f"今日の入金の記録 ({old:,}円) を消しました")
+                    self.send(200, {"ok": True})
+                elif u.path == "/api/alert_ok":  # 通知の帯を閉じる (id が無ければ全部)
+                    st = store.load_state()
+                    for a in st.get("alerts", []):
+                        if not body.get("id") or a.get("id") == body.get("id"):
+                            a["ok"] = True
+                    store.save_state(st)
                     self.send(200, {"ok": True})
                 elif u.path == "/api/reset_today":
                     st = store.load_state()

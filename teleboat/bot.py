@@ -25,7 +25,7 @@ TOP_URL = os.environ.get("TELEBOAT_URL", "https://ib.mbrace.or.jp/")  # テス�
 CHECK_URL = os.environ.get("TELEBOAT_CHECK_URL", "https://lindwurm310.github.io/boat-race-db/data/check/{date}.json")  # 答え合わせ (翌朝できる)
 PRED_URL = os.environ.get("TELEBOAT_PRED_URL", "https://lindwurm310.github.io/boat-race-db/data/predictions/{date}.json")
 MARGIN_MIN = 3  # 締切まで3分を切ったレースは買わない
-VERSION = "2026-11-28a"  # ログの最初に出す (更新が入ったかを確かめるため)
+VERSION = "2026-11-29a"  # ログの最初に出す (更新が入ったかを確かめるため)
 # テレボートの画面に出る場名 (予想の「琵琶湖」は画面では「びわこ」)
 JYO = dict(zip([f"{i:02d}" for i in range(1, 25)], "桐生 戸田 江戸川 平和島 多摩川 浜名湖 蒲郡 常滑 津 三国 びわこ 住之江 尼崎 鳴門 丸亀 児島 宮島 徳山 下関 若松 芦屋 福岡 唐津 大村".split()))
 
@@ -566,6 +566,12 @@ class Run:
             self.shot("01_top")
             bal = self.balance()
             self.log(f"購入限度額 (残高) {bal:,}円")
+            # 朝は受付が始まっても、まだ発売前のことがある (入金する前に確かめる。発売前なら10分ごとにやり直す)
+            venues = {x["jcd"]: x["venue"] for x in sorted(pl["items"], key=lambda x: x["deadline"])}
+            sale = {j: self.venue_status(j) for j in venues}
+            self.log("開催一覧: " + "、".join(f"{venues[j]} {sale[j] or '?'}" for j in venues))
+            if sale and all("発売開始前" in (v or "") for v in sale.values()) and dt.datetime.now().hour < 11:
+                raise Closed("まだ発売が始まっていません (開催一覧が「発売開始前」)")
             pl = self.make_plan(rows, state, bal)
             need = sum(x["stake"] for x in pl["items"])
             if bal < need:
@@ -590,9 +596,16 @@ class Run:
             self.log("買う順: " + "、".join(f"{x['venue']}{x['rno']}R {tname(x)} {x['stake']:,}円"
                                             f"(パネル{'・'.join(str(p['panel']) for p in x['parts'])})" for x in buy))
             self.step = "投票画面"
-            first = buy[0]
+            first = next((x for x in buy if "発売開始前" not in (self.venue_status(x["jcd"]) or "")), buy[0])
             self.click(f"#jyo{first['jcd']} a", f"開催一覧の{first['venue']}")
-            self.wait_until(lambda: "/betcom/" in self.page.url or self.is_vis("#betkati1"), "投票画面が開きません", 30)
+            try:
+                self.wait_until(lambda: "/betcom/" in self.page.url or self.is_vis("#betkati1"), "投票画面が開きません", 30)
+            except BotError:
+                self.shot("05_no_betpage")
+                body = self.page.locator("body").inner_text(timeout=3000)
+                if "発売開始前" in body or "発売前" in body:
+                    raise Closed("まだ発売が始まっていないので、投票画面が開きません")
+                raise
             added = []
             for x in buy:
                 self.check_stop()
@@ -779,6 +792,21 @@ class Run:
         self.wait_until(lambda: self.is_vis("#chargeInstructAmt"), "入金の画面が開きません", 15)
 
     # ---- 投票画面 ----
+    def venue_status(self, jcd):
+        """開催一覧のその場の表示 (例: 「発売中」「発売開始前」)。分からなければ空"""
+        try:
+            return self.page.evaluate("""(id) => {
+              const a = document.querySelector('#' + id); if (!a) return '';
+              let n = a;
+              for (let i = 0; i < 4 && n; i++, n = n.parentElement) {
+                const t = (n.innerText || '').replace(/\\s+/g, '');
+                if (/発売|締切|中止|終了/.test(t) && t.length < 80) return (t.match(/発売開始前|発売中|発売終了|締切|中止|終了/) || [''])[0];
+              }
+              return '';
+            }""", f"jyo{jcd}")
+        except Exception:
+            return ""
+
     def h2(self):
         try:
             return re.sub(r"\s", "", self.page.locator("#boatraceTitle h2").first.inner_text())
