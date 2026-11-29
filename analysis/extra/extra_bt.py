@@ -7,6 +7,7 @@
   - morning (朝から使える): なし = 今の予想 (V4_FEATS) と、それにモーター・ボート・今節・当地・体重 を1つずつ足したもの、全部足したもの
   - late (直前): 展示 = なし + 展示タイム (前の検証の「展示」) と、それにスタート展示・チルト・当日体重・部品交換 を1つずつ足したもの、全部
   - 単勝の期待値に使うオッズのモデルは、なし・展示とも同じ特徴量 (勝率のモデルとそろえる)
+  - more (追加で集めたデータ): なし = 今の予想 (V5_FEATS) と、それにファン手帳・潮位・気温水温を1つずつ足したもの、全部
   - 出力のファイルは tenji.py と同じ形 (<年>_<モデル>_check.csv など)。まとめは summary.py
 """
 import argparse
@@ -22,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import feats  # noqa: E402
-from predict import (V4_FEATS, Book, Predictor, build_strategies, features, fit_odds, load,  # noqa: E402
+from predict import (MOTOR_MEET, V4_FEATS, Book, Predictor, build_strategies, features, fit_odds, load,  # noqa: E402
                      metrics, simulate, tickets_from_probs, win_payouts)
 import yosou  # noqa: E402
 from yosou import HISTORY_DAYS, compare, kaime_rows, last_date, pred_table  # noqa: E402
@@ -45,6 +46,13 @@ def groups_late(late):
     g = {"スタート展示": late["sx"], "チルト": late["tilt"], "当日体重": late["wday"], "部品交換": late["parts"]}
     g["直前全部"] = [c for v in g.values() for c in v]
     return {"なし": V4_FEATS, "展示": base} | {k: base + v for k, v in g.items()}
+
+
+def groups_more(more):
+    g = {"ファン手帳": more["fan"], "潮位": more["tide"], "気温水温": more["wx"]}
+    g["追加全部"] = [c for v in g.values() for c in v]
+    base = V4_FEATS + MOTOR_MEET  # 今の予想 (V5_FEATS)
+    return {"なし": base} | {k: base + v for k, v in g.items()}
 
 
 def periods(end, years):
@@ -78,6 +86,10 @@ def run(a):
     df, new = build(a, start, end)
     if a.set == "morning":
         models = groups_morning(new)
+    elif a.set == "more":  # 追加で集めたデータ (analysis/more)
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "more"))
+        import more_feats
+        models = groups_more(more_feats.add(df, a.db, a.fan, a.tide_hourly, a.tide_hilo, a.weather))
     else:
         bi = pd.read_csv(a.bi)
         late = feats.add_late(df, bi)
@@ -142,8 +154,12 @@ if __name__ == "__main__":
     ap.add_argument("--db", required=True)
     ap.add_argument("--years", type=int, default=5)
     ap.add_argument("--days", type=int, default=730)
-    ap.add_argument("--set", choices=["morning", "late"], default="morning")
+    ap.add_argument("--set", choices=["morning", "late", "more"], default="morning")
     ap.add_argument("--bi", help="parse_beforeinfo.py の出力 (late のとき)")
+    ap.add_argument("--fan", help="more のとき: fan.csv.gz")
+    ap.add_argument("--tide-hourly", help="more のとき: tide_hourly.csv.gz")
+    ap.add_argument("--tide-hilo", help="more のとき: tide_hilo.csv.gz")
+    ap.add_argument("--weather", help="more のとき: weather_bi.csv.gz")
     ap.add_argument("--only", type=int, help="--years 年のうち、この番目の1年だけ (0 = 一番古い年)")
     ap.add_argument("--models", help="この名前のモデルだけ (カンマ区切り)")
     ap.add_argument("--out", required=True)

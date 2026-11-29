@@ -1,0 +1,54 @@
+name: more-backtest
+# 検証用: 追加で集めたデータ (ファン手帳・潮位・気温水温、Release more-data) を足したモデルのバックテスト。
+# analysis/extra/extra_bt.py --set more を1年ずつ別のジョブで動かし、結果を Release more-data に more_bt_<年>.tar.gz で置く。
+# analysis/more/bt.json ({"years": 5, "only": [0,1,2,3,4]}) を変えて push すると動く。公式サイトにはアクセスしない。
+on:
+  push:
+    branches: [claude/project-thread-0z3396]
+    paths: [analysis/more/bt.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.p.outputs.years }}
+      only: ${{ steps.p.outputs.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          echo "years=$(jq -r .years analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
+          echo "only=$(jq -c .only analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
+  bt:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJson(needs.plan.outputs.only) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python analysis/yosou.py setup --db boatrace.sqlite
+      - name: 追加データ
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download more-data --repo ${{ github.repository }} -p '*.csv.gz' -D md
+      - run: >
+          python analysis/extra/extra_bt.py --db boatrace.sqlite --years ${{ needs.plan.outputs.years }} --only ${{ matrix.i }}
+          --set more --fan md/fan.csv.gz --tide-hourly md/tide_hourly.csv.gz --tide-hilo md/tide_hilo.csv.gz
+          --weather md/weather_bi.csv.gz --out out
+      - name: 結果を置く
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f out/corr_*.pkl
+          tar czf more_bt_${{ matrix.i }}.tar.gz out
+          gh release upload more-data more_bt_${{ matrix.i }}.tar.gz --repo ${{ github.repository }} --clobber
