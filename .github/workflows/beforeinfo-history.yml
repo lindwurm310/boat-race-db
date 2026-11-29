@@ -41,5 +41,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view bi-history --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create bi-history --repo ${{ github.repository }} --prerelease --title "検証用: 過去の直前情報" --notes "analysis/extra 用の生データ (beforeinfo のページの必要部分)" --target ${{ github.sha }} || true
+          gh release view bi-history --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create bi-history --repo ${{ github.repository }} --prerelease --title "検証用: 過去の直前情報" --notes "analysis/extra 用の生データ (beforeinfo のページの必要部分)" || true
           gh release upload bi-history bi_${{ matrix.c.s }}.jsonl.gz --repo ${{ github.repository }} --clobber

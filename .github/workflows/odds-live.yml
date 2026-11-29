@@ -42,5 +42,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view odds-live --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create odds-live --repo ${{ github.repository }} --prerelease --title "締切前のオッズの動き (毎日)" --notes "analysis/more/odds_live.py で記録した、締切の 30・20・10・5・3・1 分前のオッズ" --target ${{ github.sha }} || true
+          gh release view odds-live --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create odds-live --repo ${{ github.repository }} --prerelease --title "締切前のオッズの動き (毎日)" --notes "analysis/more/odds_live.py で記録した、締切の 30・20・10・5・3・1 分前のオッズ" || true
           [ -s "${{ steps.w.outputs.file }}" ] && gh release upload odds-live "${{ steps.w.outputs.file }}" --repo ${{ github.repository }} --clobber
