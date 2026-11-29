@@ -15,8 +15,10 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
 from odds_parse import parse  # noqa: E402
@@ -25,21 +27,22 @@ JST = dt.timezone(dt.timedelta(hours=9))
 BASE = "https://www.boatrace.jp/owpc/pc/race/{page}?rno={rno}&jcd={jcd:02d}&hd={hd}"
 PAGES = ["odds3t", "odds3f", "odds2tf", "oddsk", "oddstf"]
 UA = "Mozilla/5.0 (personal research; low-rate)"
-_last = [0.0]
+_lock = threading.Lock()
+_next = [0.0]
 
 
 def get(url):
-    w = 1.0 - (time.time() - _last[0])
-    if w > 0:
-        time.sleep(w)
+    with _lock:   # 始めるのは 1 秒に 1 回まで (返事を待つあいだに次を始める)
+        w = _next[0] - time.time()
+        if w > 0:
+            time.sleep(w)
+        _next[0] = time.time() + 1.0
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
             return r.read().decode("utf-8", "replace")
     except Exception as e:
         print("取れない", url, e, flush=True)
         return ""
-    finally:
-        _last[0] = time.time()
 
 
 def now():
@@ -97,8 +100,9 @@ def main():
                 skip += 1
                 continue
             at, odds, label = now(), {}, None
-            for p in PAGES:
-                h = get(BASE.format(page=p, rno=r, jcd=j, hd=hd))
+            with ThreadPoolExecutor(len(PAGES)) as ex:
+                pages = list(ex.map(lambda p: get(BASE.format(page=p, rno=r, jcd=j, hd=hd)), PAGES))
+            for h in pages:
                 if h:
                     res = parse(h)
                     label = res.pop("time", None) or label
