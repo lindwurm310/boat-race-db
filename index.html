@@ -10,22 +10,32 @@
 <meta property="og:image" content="https://lindwurm310.github.io/boat-race-db/jisseki/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --navy: #1b3c78; --line: #d5dbe5; --bg: #f4f6fa; --red: #c62828; --green: #2e7d32; --muted: #667; }
+  :root { --navy: #1e4fa3; --line: #e2e7ef; --bg: #f3f6fb; --card: #fff; --ink: #1f2937; --red: #d14343; --green: #1f8a4c; --muted: #6b7280;
+    --grid: #eef1f6; --axis: #9aa3b2; --head: #eef3fb;
+    --c-model: #2563eb; --c-model-soft: #a9c1f5; --c-odds: #b8bfcb; --c-odds-line: #0e9f8e; --pick-bg: #eef4ff;
+    --buy: #ea7a12; --buy-bg: #fff3e3; --plan: #2563eb; --plan-bg: #eaf1ff; --hit: #1f8a4c; --hit-bg: #e5f5ec; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: #222; font: 14px/1.6 "Meiryo", "Hiragino Sans", sans-serif; }
-  header { background: var(--navy); color: #fff; padding: 10px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 "Meiryo", "Hiragino Sans", sans-serif; }
+  header { background: linear-gradient(90deg, #173f86, #2563eb); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: .04em; }
+  header a { color: #fff; }
   header .st { font-size: 12px; opacity: .85; }
-  nav { display: flex; gap: 2px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  nav button { border: 0; background: none; padding: 10px 14px; cursor: pointer; font: inherit; color: #333; border-bottom: 3px solid transparent; }
-  nav button.on { border-bottom-color: var(--navy); color: var(--navy); font-weight: bold; }
+  nav { display: flex; gap: 10px; padding: 8px 20px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: flex-start; position: relative; }
+  nav button { border: 1px solid var(--line); background: #fff; padding: 6px 14px; cursor: pointer; font: inherit; color: var(--ink); border-radius: 999px; }
+  nav button.on { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: bold; }
+  nav button.home { font-weight: bold; }
+  nav details summary { list-style: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  nav details summary::after { content: " ▾"; }
+  nav details[open] summary { color: var(--navy); border-color: var(--navy); }
+  nav .menu { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 2px; }
+  nav details > summary { margin: 0; }
   main { padding: 16px 20px 40px; max-width: 1400px; }
   .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .bar input[type=date], .bar input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
   .btn { font: inherit; padding: 5px 14px; border-radius: 4px; border: 1px solid var(--navy); background: var(--navy); color: #fff; cursor: pointer; }
   .btn.sub { background: #fff; color: var(--navy); }
   .btn:disabled { opacity: .45; cursor: default; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 12px 14px; margin-bottom: 12px; }
   .note { color: var(--muted); font-size: 12px; }
   .err { color: var(--red); }
   .kpis { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -35,7 +45,7 @@
   .tw { overflow-x: auto; }
   table { border-collapse: collapse; background: #fff; width: 100%; font-size: 13px; }
   th, td { border: 1px solid var(--line); padding: 3px 6px; white-space: nowrap; text-align: center; }
-  th { background: #eef2f8; font-weight: normal; position: sticky; top: 0; }
+  th { background: var(--head); font-weight: normal; position: sticky; top: 0; }
   /* 行の色: 場ごとにごく薄く横全体を塗る。買いのレースは左に赤い線、強調したい行は薄い橙 */
   tr.jr > td { background: hsl(var(--rh) 65% var(--rl, 97%)); }
   tr.buy > td:first-child { box-shadow: inset 4px 0 0 var(--red); }
@@ -75,7 +85,7 @@
   .chips.some button:not(.on):not(.all) { opacity: .35; }
   .chips button.on { font-weight: bold; box-shadow: 0 0 0 2px hsl(var(--h) 60% 42%); }
   /* まとめ・実績 */
-  h2 { font-size: 17px; margin: 18px 0 8px; color: var(--navy); border-bottom: 2px solid var(--navy); padding-bottom: 2px; }
+  h2 { font-size: 17px; margin: 18px 0 8px; color: var(--ink); border-left: 4px solid var(--navy); padding-left: 8px; }
   h2:first-child { margin-top: 0; }
   .kpi.pred { border-top: 3px solid #3b6fd4; } .kpi.past { border-top: 3px solid #1f9a8a; } .kpi.real { border-top: 3px solid #d26a00; }
   .advice { margin: 0; padding-left: 1.3em; } .advice li { margin: 3px 0; }
@@ -132,6 +142,52 @@
   @media (max-width: 700px) { .cal { gap: 2px; } .cal .d { min-height: 60px; padding: 2px 3px; } .cal .d .v { font-size: 13px; } .cal .d .sub { display: none; } .cal .d .gp .lg { display: none; } .cal .d .gp .sh { display: inline; }
     .rb { grid-template-columns: 42% 1fr 50px; } }
   @media (max-width: 700px) { main { padding: 12px 10px 30px; } nav { padding: 0 6px; } nav button { padding: 8px 9px; } header { padding: 8px 12px; } }
+  /* ---------- メイン画面 (本日の買い目) ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; }
+  .tile .lb { font-size: 12px; color: var(--muted); }
+  .tile b { font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .tile .sb { font-size: 12px; color: var(--muted); }
+  .tile.buy { border-top: 3px solid var(--buy); } .tile.good b { color: var(--green); } .tile.bad b { color: var(--red); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .grid2 > section > h2:first-child { margin-top: 6px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .picks { display: flex; flex-direction: column; gap: 6px; }
+  .pick { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; text-align: left; width: 100%; font: inherit; color: inherit;
+          background: var(--card); border: 1px solid var(--line); border-left: 5px solid transparent; border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+  .pick:hover { border-color: #c8d3e6; }
+  .pick.sel { box-shadow: 0 0 0 2px var(--c-model); }
+  .pick.bought { background: var(--buy-bg); border-left-color: var(--buy); }
+  .pick.dim { opacity: .55; }
+  .pick .rk { font-size: 18px; font-weight: bold; color: var(--navy); text-align: center; }
+  .pick .main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pick .ln1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pick .tm { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+  .pick .nums { color: var(--muted); font-size: 13px; margin-left: 4px; }
+  .pick .ln2 { font-size: 12px; color: var(--muted); }
+  .pick .ln2.bt { color: #a4520a; font-weight: bold; }
+  .pick .side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 92px; }
+  .pick .ev { font-size: 20px; font-weight: bold; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .pick .ev small { font-size: 10px; color: var(--muted); font-weight: normal; margin-right: 4px; }
+  .evbar { display: block; width: 84px; height: 5px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+  .evbar i { display: block; height: 100%; background: var(--c-model); border-radius: 3px; }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; font-weight: bold; white-space: nowrap; }
+  .chip.buy { background: var(--buy); color: #fff; } .chip.plan { background: var(--plan-bg); color: var(--plan); }
+  .chip.hit { background: var(--hit-bg); color: var(--hit); } .chip.miss { background: #eef0f3; color: #6b7280; }
+  .keys { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .keys i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+  .k-buy { background: var(--buy-bg); border-left: 4px solid var(--buy); } .k-plan { background: var(--plan-bg); } .k-dim { background: #e5e7eb; }
+  .why-card { position: sticky; top: 8px; }
+  .why-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; margin-bottom: 6px; }
+  ul.why { margin: 0 0 8px; padding-left: 1.3em; } ul.why li { margin: 4px 0; }
+  ul.why li.good::marker { content: "◎ "; color: var(--green); } ul.why li.warn::marker { content: "! "; color: #d26a00; font-weight: bold; }
+  ul.why li.buy { color: #a4520a; font-weight: bold; } ul.why li.buy::marker { content: "● "; color: var(--buy); }
+  .res { margin: 0 0 6px; padding: 4px 10px; border-radius: 6px; font-weight: bold; } .res.hit { background: var(--hit-bg); color: var(--hit); } .res.miss { background: #eef0f3; color: #6b7280; }
+  h4 { margin: 10px 0 4px; font-size: 13px; }
+  svg .lsq.l1 { fill: #fff; stroke: #999; } svg .lsq.l2 { fill: #000; } svg .lsq.l3 { fill: #e60012; } svg .lsq.l4 { fill: #0068b7; } svg .lsq.l5 { fill: #fff100; stroke: #bbb; } svg .lsq.l6 { fill: #00a33e; }
+  svg .ltx { fill: #fff; } svg .ltx.l1, svg .ltx.l5 { fill: #222; }
+  svg .hov:hover { fill: rgba(37,99,235,.06); }
+  .model { margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -162,7 +218,6 @@ const pct0 = v => v == null || v === "" || isNaN(v) ? "" : Math.round(v * 100) +
 const STATIC = !["127.0.0.1", "localhost"].includes(location.hostname);
 if (STATIC) document.documentElement.classList.add("static");
 const hint = t => STATIC ? "。毎朝 (前の日の成績ファイルが出しだい) 更新されます" : t;
-let racersCache = null;
 async function api(path) {
   if (STATIC) return staticApi(path);
   const r = await fetch(path);
@@ -187,14 +242,10 @@ async function staticApi(path) {
     case "/api/totals": return get("totals.json", "答え合わせの記録");
     case "/api/reviews": return get("reviews.json", "振り返り");
     case "/api/advice": return get("advice.json", "アドバイス");
+    case "/api/tophist": return get("tophist.json", "買い目の成績");
+    case "/api/bought": return panelBought(date);
     case "/api/seiseki": return u.searchParams.get("src") === "backtest"
       ? get("seiseki_backtest.json", "過去10年の検証") : get("seiseki.json", "これまでの成績");
-    case "/api/racers": {
-      racersCache = racersCache || (await get("racers.json", "選手の成績")).rows;
-      const q = (u.searchParams.get("q") || "").replace(/[ \u3000]/g, "");
-      if (!q) throw new Error("登録番号か名前を入れてください");
-      return {rows: racersCache.filter(r => String(r["登録番号"]) === q || String(r["名前"] || "").replace(/[ \u3000]/g, "").includes(q)).slice(0, 30)};
-    }
   }
   throw new Error("この画面はパソコンのサーバーでだけ使えます");
 }
@@ -479,42 +530,6 @@ const PRED_COLS = (date, view = "p") => [
 ];
 const buyRow = r => r["単勝買い目"] ? "buy" : "";
 
-// ---------- グラフ (年ごとの実績) ----------
-// 基準 (回収率は100%、的中率は通算) から上下に伸びる棒。縦軸はデータの幅に合わせて広げ、年ごとの違いを見やすくする
-function divBars(xs, vals, {ref, refLabel, fmt = pct}) {
-  const W = 560, H = 230, L = 46, R = 12, T = 16, B = 24, ns = "http://www.w3.org/2000/svg";
-  const sv = (tag, a = {}, text) => { const e = document.createElementNS(ns, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); if (text != null) e.textContent = text; return e; };
-  const vs = vals.filter(v => v != null);
-  let lo = Math.min(ref, ...vs), hi = Math.max(ref, ...vs);
-  const pad = (hi - lo) * 0.22 || 0.01; lo -= pad; hi += pad;
-  const y = v => T + (H - T - B) * (hi - v) / (hi - lo);
-  const band = (W - L - R) / xs.length, bw = Math.min(band * 0.62, 40);
-  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, role: "img"});
-  const step = [0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1].find(s => (hi - lo) / s <= 5) || 1;
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
-    svg.append(sv("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "#eceff4"}));
-    svg.append(sv("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#778"}, fmt(v).replace(/\.0%$/, "%")));
-  }
-  vals.forEach((v, i) => {
-    const cx = L + band * (i + 0.5);
-    svg.append(sv("text", {x: cx, y: H - 7, "text-anchor": "middle", "font-size": 11, fill: "#667"}, xs[i]));
-    if (v == null) return;
-    const up = v >= ref, y0 = y(ref), y1 = y(v);
-    const g = sv("g");
-    g.append(sv("title", {}, `${xs[i]}: ${fmt(v)}${i && vals[i - 1] != null ? ` (前年比 ${(v - vals[i - 1] >= 0 ? "+" : "") + ((v - vals[i - 1]) * 100).toFixed(1)}pt)` : ""}`));
-    g.append(sv("rect", {x: cx - bw / 2, y: Math.min(y0, y1), width: bw, height: Math.max(Math.abs(y1 - y0), 1.5), rx: 2,
-      fill: up ? "#2e9d55" : "#d9534f", opacity: .85}));
-    g.append(sv("text", {x: cx, y: up ? y1 - 4 : y1 + 12, "text-anchor": "middle", "font-size": 10, fill: up ? "#1d6b39" : "#a33"}, fmt(v)));
-    svg.append(g);
-  });
-  svg.append(sv("line", {x1: L, x2: W - R, y1: y(ref), y2: y(ref), stroke: "#555", "stroke-dasharray": "4 3"}));
-  return h("div", {className: "chart"}, svg);
-}
-// 前年からの増減 (pt)
-const delta = (v, prev) => v == null || prev == null ? "" :
-  h("span", {className: "dl " + (v - prev >= 0.0005 ? "up" : v - prev <= -0.0005 ? "down" : ""),
-    textContent: ` ${v - prev >= 0 ? "▲" : "▼"}${Math.abs((v - prev) * 100).toFixed(1)}`});
-
 // 成績 (seiseki.json) の期間の行から、年ごとの表と同じ形の1行を作る
 function periodRow(rows, label) {
   const f = (k, it) => rows.find(r => r["区分"] === k && (!it || r["項目"] === it)) || {};
@@ -756,7 +771,280 @@ function calDayDetail(date) {
 }
 
 // ---------- 各画面 ----------
+// ---------- メイン画面「本日の買い目」 ----------
+// 買い目 = 単勝で、締切11:00以降・期待値1.1以上・1着確率10%以上の艇を期待値の高い順に上位10点 (analysis/top.py と同じ)。
+// 自動投票パネルの「回収率重視（おすすめ）」も同じ条件で、この上から買う (初期値は上位3点を300円ずつ)
+const TOP = {ev: 1.1, prob: 0.1, from: "11:00", n: 10};
+function topPicks(rows) {
+  const list = [];
+  for (const r of rows) for (let l = 1; l <= 6; l++) {
+    if (TOP.from && String(r["締切"] || "") < TOP.from) continue;
+    const p = +r[`${l}号艇`], o = +r[`${l}号艇の予想オッズ`];
+    if (!(p > 0) || !(o > 0)) continue;
+    const ev = p * o;
+    if (ev >= TOP.ev && p >= TOP.prob) list.push({r, l, p, o, ev, key: `${r.race_id}-${l}`});
+  }
+  return list.sort((a, b) => b.ev - a.ev).slice(0, TOP.n).map((c, i) => ({...c, rank: i + 1}));
+}
+// そのレースで何番目に確率が高い艇か
+const probRank = (r, l) => [1, 2, 3, 4, 5, 6].filter(k => +r[`${k}号艇`] > +r[`${l}号艇`]).length + 1;
+
+// 自動投票パネルとの連携。パネルの「予想サイトと連携」から #panel=<URL>&k=<鍵> 付きで開くと、この端末に覚える
+function panelLink() {
+  try { return JSON.parse(localStorage.getItem("panelLink") || "null"); } catch { return null; }
+}
+(() => {
+  if (!location.hash.startsWith("#panel=")) return;
+  const q = new URLSearchParams(location.hash.slice(1));
+  try {
+    const url = new URL(q.get("panel")).origin + "/";
+    localStorage.setItem("panelLink", JSON.stringify({url, k: q.get("k") || ""}));
+    localStorage.setItem("panelUrl", url);  // 「おすすめ舟券」の「自動投票パネルで使う」も同じパネルを開く
+  } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+})();
+async function panelBought(date) {
+  const L = panelLink();
+  if (!L) return {found: false, link: false, tickets: []};
+  const r = await fetch(`${L.url}api/site_bought?date=${date}&k=${encodeURIComponent(L.k)}`, {cache: "no-store"});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `自動投票パネルから読めません (${r.status})`);
+  return {...j, found: true, link: true};
+}
+async function loadBought(date) {
+  if (!STATIC) {  // パソコンのサーバー: 同じパソコンの自動投票パネルの記録を直接読む。無ければ連携したパネルに聞く
+    const j = await api(`/api/bought?date=${date}`).catch(() => null);
+    if (j && j.found) return j;
+  }
+  return panelBought(date);
+}
+
+// グラフ: 6艇の「モデルの1着確率」と「オッズから見た確率 (1 ÷ 予想オッズ)」
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, a = {}, text) => { const e = document.createElementNS(SVGNS, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); if (text != null) e.textContent = text; return e; };
+function laneChart(r, pick) {
+  const W = 460, row = 34, T = 8, L = 34, R = 56, H = T + row * 6 + 4;
+  const vals = [1, 2, 3, 4, 5, 6].map(l => ({l, p: +r[`${l}号艇`] || 0, q: laneOdds(r, l) ? 1 / laneOdds(r, l) : 0}));
+  const top = Math.max(0.2, ...vals.map(v => Math.max(v.p, v.q))) * 1.05;
+  const x = v => L + (W - L - R) * v / top;
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "各艇の1着確率とオッズから見た確率"});
+  [0.25, 0.5, 0.75, 1].filter(t => t <= top).forEach(t => {
+    svg.append(sv("line", {x1: x(t), x2: x(t), y1: T, y2: H - 4, stroke: "var(--grid)"}));
+  });
+  vals.forEach((v, i) => {
+    const y = T + row * i, me = v.l === pick;
+    const g = sv("g");
+    g.append(sv("title", {}, `${v.l}号艇: 1着確率 ${pct(v.p)} / オッズから見た確率 ${pct(v.q)} (予想オッズ ${laneOdds(r, v.l) ? laneOdds(r, v.l).toFixed(1) + "倍" : "-"}) / 期待値 ${laneEV(r, v.l) != null ? laneEV(r, v.l).toFixed(2) : "-"}`));
+    if (me) g.append(sv("rect", {x: 0, y: y - 2, width: W, height: row, rx: 6, fill: "var(--pick-bg)"}));
+    g.append(sv("rect", {x: 4, y: y + 6, width: 20, height: 20, rx: 3, class: `lsq l${v.l}`}));
+    g.append(sv("text", {x: 14, y: y + 21, "text-anchor": "middle", "font-size": 12, "font-weight": 700, class: `ltx l${v.l}`}, v.l));
+    g.append(sv("rect", {x: L, y: y + 4, width: Math.max(x(v.p) - L, 2), height: 12, rx: 3, fill: me ? "var(--c-model)" : "var(--c-model-soft)"}));
+    g.append(sv("rect", {x: L, y: y + 18, width: Math.max(x(v.q) - L, 2), height: 8, rx: 3, fill: "var(--c-odds)"}));
+    g.append(sv("text", {x: x(Math.max(v.p, v.q)) + 6, y: y + 19, "font-size": 12, fill: "var(--ink)", "font-weight": me ? 700 : 400}, pct0(v.p)));
+    svg.append(g);
+  });
+  return h("div", {className: "chart"}, svg);
+}
+
+// グラフ: 答え合わせが出た日の、上位3点 (300円ずつ) と上位10点 (100円ずつ) の収支の積み上げ
+function profitChart(days) {
+  const W = 960, H = 250, L = 58, R = 84, T = 14, B = 26;
+  const ser = [["top3", "上位3点 × 300円", "var(--c-model)"], ["top10", "上位10点 × 100円", "var(--c-odds-line)"]].map(([k, name, color]) => {
+    let s = 0;
+    return {k, name, color, pts: days.map(d => (s += (d[k].pay - d[k].cost)))};
+  });
+  const all = ser.flatMap(s => s.pts).concat([0]);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.1 || 500; lo -= pad; hi += pad;
+  const x = i => L + (W - L - R) * (days.length < 2 ? 0.5 : i / (days.length - 1));
+  const y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "買い目の収支の積み上げ"});
+  const step = [500, 1000, 2000, 5000, 10000, 20000, 50000].find(s => (hi - lo) / s <= 5) || 100000;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    svg.append(sv("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-dasharray": v === 0 ? "4 3" : ""}));
+    svg.append(sv("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)"}, (v > 0 ? "+" : "") + v.toLocaleString()));
+  }
+  const ticks = days.length <= 8 ? days.map((_, i) => i) : [0, Math.round((days.length - 1) / 3), Math.round((days.length - 1) * 2 / 3), days.length - 1];
+  ticks.forEach(i => svg.append(sv("text", {x: x(i), y: H - 7, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)"}, days[i].date.slice(5).replace("-", "/"))));
+  ser.forEach(s => {
+    svg.append(sv("polyline", {points: s.pts.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round"}));
+    const last = s.pts[s.pts.length - 1];
+    svg.append(sv("circle", {cx: x(s.pts.length - 1), cy: y(last), r: 4, fill: s.color, stroke: "var(--card)", "stroke-width": 2}));
+    svg.append(sv("text", {x: x(s.pts.length - 1) + 8, y: y(last) + 4, "font-size": 11, fill: "var(--ink)"}, (last > 0 ? "+" : "") + Math.round(last).toLocaleString() + "円"));
+  });
+  // 日ごとの当たり判定 (縦の帯)。見出しのツールチップで数字を見られる
+  const band = (W - L - R) / Math.max(days.length - 1, 1);
+  days.forEach((d, i) => {
+    const g = sv("g");
+    g.append(sv("title", {}, `${d.date}\n上位3点: ${d.top3.hits}/${d.top3.n}点的中 収支 ${yen(d.top3.pay - d.top3.cost)} (累計 ${yen(ser[0].pts[i])})\n上位10点: ${d.top10.hits}/${d.top10.n}点的中 収支 ${yen(d.top10.pay - d.top10.cost)} (累計 ${yen(ser[1].pts[i])})`));
+    g.append(sv("rect", {x: x(i) - band / 2, y: T, width: band, height: H - T - B, fill: "transparent", class: "hov"}));
+    svg.append(g);
+  });
+  return h("div", {},
+    h("div", {className: "legend"}, ...ser.map(s => h("span", {}, h("i", {style: `background:${s.color}`}), s.name))),
+    h("div", {className: "chart"}, svg));
+}
+
+function reasonShort(c) {
+  const q = 1 / c.o;
+  return `1着確率 ${pct0(c.p)} は、オッズ ${c.o.toFixed(1)}倍から見た確率 ${pct0(q)} より ${Math.round((c.p - q) * 100)}pt 高い`;
+}
+function reasonDetail(c, buys, date, check) {
+  const r = c.r, q = 1 / c.o, rank = probRank(r, c.l), hon = String(r["本命"]) === String(c.l);
+  const items = [
+    ["good", `期待値 ${c.ev.toFixed(2)} = 1着確率 ${pct(c.p)} × 予想オッズ ${c.o.toFixed(1)}倍。100円買うと、平均で約${Math.round(c.ev * 100)}円戻る計算です。`],
+    ["good", `オッズ ${c.o.toFixed(1)}倍は「当たる確率 ${pct0(q)}」くらいの値段。モデルはそれより${hon ? "" : "も"}高い ${pct0(c.p)} と見ているので、確率のわりに配当が高い (割安) と判断しました。`],
+    [hon ? "good" : "warn", hon ? `このレースの本命 (${r["本命選手"] || ""}) です。予想着順は ${r["予想着順"] || "-"}。`
+      : `このレースで確率が${rank}番目の艇です (本命は ${r["本命"]}号艇 ${r["本命選手"] || ""} ${pct0(r["本命1着確率"])})。本命ではないぶん外れも多めですが、そのぶん配当が高い狙いです。`],
+  ];
+  if (r["判断"]) items.push(["", `レースの見立て: ${r["判断"]}。3連単の上位5点は ${r["3連単上位5点"] || "-"}。`]);
+  items.push(["", `条件: 締切 ${r["締切"]} (11時以降) ・期待値 1.1以上 ・1着確率 10%以上 をすべて満たし、今日の期待値の高さで ${c.rank}位です。`]);
+  const mine = buys.get(c.key);
+  if (mine) items.push(["buy", `自動購入で買いました: ${mine.map(t => `${t.panel_name} ${money(t.stake)}${t.at ? ` (${t.at})` : ""}`).join("、")}。`]);
+  else if (c.rank <= 3) items.push(["", "毎日1,000円の買い方 (上位3点を300円ずつ) では、この舟券を買います。"]);
+  const k = check && check.rows.find(x => x.race_id === r.race_id);
+  const res = k && k["結果"] ? h("p", {className: String(k["結果"]).split("-")[0] === String(c.l) ? "res hit" : "res miss"},
+    String(k["結果"]).split("-")[0] === String(c.l) ? `的中 (結果 ${k["結果"]}、単勝 ${money(k["単勝配当"])})` : `外れ (結果 ${k["結果"]})`) : "";
+  return h("div", {},
+    h("div", {className: "why-head"}, jo(r["場"]), h("b", {textContent: ` ${r["R"]}R `}), lane(c.l), h("span", {textContent: ` 単勝 ・締切 ${r["締切"]}`}),
+      h("span", {style: "margin-left:auto"}, raceLink(r, date))),
+    res,
+    h("ul", {className: "why"}, ...items.map(([cls, t]) => h("li", {className: cls, textContent: t}))),
+    h("h4", {textContent: "6艇の1着確率と、オッズから見た確率"}),
+    h("div", {className: "legend"}, h("span", {}, h("i", {style: "background:var(--c-model)"}), "モデルの1着確率"),
+      h("span", {}, h("i", {style: "background:var(--c-odds)"}), "オッズから見た確率 (1 ÷ 予想オッズ)")),
+    laneChart(r, c.l),
+    h("p", {className: "note", textContent: "青い棒がグレーの棒より長い艇ほど「割安」。予想オッズは前日までのデータから見積もったもので、実際のオッズが下がると期待値も下がります。"}));
+}
+
+const HOME_PAGE = {title: "本日の買い目", async render(el) {
+  const d = h("input", {type: "date", value: state.date || today()});
+  const out = h("div");
+  let timer = null;
+  const load = async () => {
+    state.date = d.value;
+    clearTimeout(timer);
+    out.replaceChildren(h("div", {className: "note", textContent: "読み込み中…"}));
+    let pred;
+    try { pred = await api(`/api/predictions?date=${d.value}`); } catch (e) {
+      out.replaceChildren(h("div", {className: "card"}, h("p", {}, e.message, hint("。「全レースの予想」で予想してください (番組表は前日〜当日朝に公開されます)。"))), await modelSection());
+      return;
+    }
+    const [check, bought] = await Promise.all([api(`/api/check?date=${d.value}`).catch(() => null), loadBought(d.value).catch(e => ({error: e.message, tickets: []}))]);
+    const picks = topPicks(pred.rows);
+    // 自動購入の記録 (単勝) を買い目に結びつける。同じ舟券を2つのパネルが買ったらまとめて出す
+    const buys = new Map(), other = [];
+    for (const t of bought.tickets || []) {
+      if ((t.bet || "win") !== "win") { other.push(t); continue; }
+      const k = `${t.race_id}-${t.boat}`;
+      buys.set(k, [...(buys.get(k) || []), t]);
+    }
+    const keys = new Set(picks.map(c => c.key));
+    for (const [k, ts] of buys) if (!keys.has(k)) other.push(...ts);
+    const isToday = d.value === today();
+    const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);
+    const chk = c => check && check.rows.find(x => x.race_id === c.r.race_id && x["結果"]);
+    let sel = picks[0];
+    const why = h("div", {className: "card why-card"});
+    const list = h("div", {className: "picks"});
+    const drawWhy = () => why.replaceChildren(sel ? reasonDetail(sel, buys, d.value, check) : h("p", {className: "note", textContent: "買い目がありません。"}));
+    const drawList = () => list.replaceChildren(...picks.map(c => {
+      const mine = buys.get(c.key), k = chk(c);
+      const hit = k && String(k["結果"]).split("-")[0] === String(c.l);
+      const closed = !k && isToday && String(c.r["締切"]) <= now;
+      const badge = mine ? h("span", {className: "chip buy", textContent: `自動購入 ${money(mine.reduce((a, t) => a + (+t.stake || 0), 0))}`})
+        : c.rank <= 3 ? h("span", {className: "chip plan", textContent: "おすすめ3点"}) : "";
+      const res = k ? h("span", {className: "chip " + (hit ? "hit" : "miss"), textContent: hit ? `的中 ${money(k["単勝配当"])}` : "外れ"})
+        : closed ? h("span", {className: "chip miss", textContent: "締切"}) : "";
+      return h("button", {className: "pick" + (mine ? " bought" : "") + (c === sel ? " sel" : "") + (closed || (k && !hit) ? " dim" : ""),
+        onclick: () => { sel = c; drawList(); drawWhy(); if (matchMedia("(max-width: 900px)").matches) why.scrollIntoView({behavior: "smooth", block: "start"}); }},
+        h("span", {className: "rk", textContent: c.rank}),
+        h("span", {className: "main"},
+          h("span", {className: "ln1"}, h("span", {className: "tm", textContent: c.r["締切"]}), jo(c.r["場"]), h("b", {textContent: ` ${c.r["R"]}R`}), " ", lane(c.l),
+            h("span", {className: "nums"}, `${pct0(c.p)} ・ ${c.o.toFixed(1)}倍`)),
+          h("span", {className: "ln2", textContent: reasonShort(c)}),
+          mine ? h("span", {className: "ln2 bt", textContent: mine.map(t => `${t.panel_name} ${money(t.stake)}`).join("、")}) : ""),
+        h("span", {className: "side"}, h("span", {className: "ev"}, h("small", {textContent: "期待値"}), c.ev.toFixed(2)),
+          h("span", {className: "evbar"}, h("i", {style: `width:${Math.min((c.ev - 1) / 1.5, 1) * 100}%`})), badge, res));
+    }));
+    drawList(); drawWhy();
+    // 上の数字
+    const boughtW = [...buys.values()].flat(), spent = (bought.tickets || []).reduce((a, t) => a + (+t.stake || 0), 0);
+    const done = boughtW.map(t => ({t, k: check && check.rows.find(x => x.race_id === t.race_id && x["結果"])})).filter(x => x.k);
+    const got = done.reduce((a, x) => a + (String(x.k["結果"]).split("-")[0] === String(x.t.boat) ? (+x.k["単勝配当"] || 0) * x.t.stake / 100 : 0), 0);
+    const avgEV = picks.length ? picks.reduce((a, c) => a + c.ev, 0) / picks.length : null;
+    const tiles = h("div", {className: "tiles"},
+      tile("本日の買い目", `${picks.length}点`, `期待値の平均 ${avgEV ? avgEV.toFixed(2) : "-"}`),
+      tile("自動購入", bought.error ? "—" : `${(bought.tickets || []).length}点`, bought.error ? "パネルに繋がりません" : spent ? `合計 ${money(spent)}` : bought.found ? (isToday ? "まだ買っていません" : "この日は買っていません") : "パネルと未連携", "buy"),
+      tile("見込みの的中", picks.length ? `約${picks.reduce((a, c) => a + c.p, 0).toFixed(1)}点` : "-", "10点のうち (1着確率の合計)"),
+      done.length ? tile("自動購入の結果", yen(got - done.reduce((a, x) => a + x.t.stake, 0)), `払戻 ${money(got)} ・ ${done.length}点の答え合わせ`, got >= done.reduce((a, x) => a + x.t.stake, 0) ? "good" : "bad")
+        : tile("レース数", `${pred.rows.length}R`, `${new Set(pred.rows.map(r => r["場"])).size}場`));
+    const link = panelLink();
+    const linkNote = bought.error ? h("p", {className: "note err", textContent: `自動投票パネル: ${bought.error}`})
+      : !bought.found ? h("details", {className: "note"}, h("summary", {textContent: "自動購入した舟券に色を付けるには"}),
+        h("p", {textContent: "自動投票パネルのメインタブにある「予想サイトと連携」を押すと、このページが開いて連携します (この端末に覚えます)。" +
+          "パネルを外出先から開ける状態 (https) のときに、買った舟券がオレンジ色になります。"})) : "";
+    out.replaceChildren(tiles, linkNote,
+      h("div", {className: "grid2"},
+        h("section", {},
+          h("h2", {textContent: "本日の買い目 (期待値の高い順・上位10点)"}),
+          h("p", {className: "note", textContent: "単勝。締切11時以降・期待値1.1以上・1着確率10%以上。押すと、右に買い目の理由が出ます。" + (picks.length ? "" : " 今日は条件に合う舟券がありません。")}),
+          list,
+          other.length ? h("div", {className: "card", style: "margin-top:10px"}, h("h4", {style: "margin:0 0 4px", textContent: "そのほかに自動購入した舟券"}),
+            h("ul", {className: "why"}, ...other.map(t => h("li", {className: "buy", textContent: `${t.venue || ""}${t.rno}R ${t.bet === "tri" ? "3連単" : t.bet === "trio" ? "3連複" : "単勝"} ${t.boat} ${money(t.stake)} (${t.panel_name})`})))) : "",
+          h("div", {className: "keys"}, h("span", {}, h("i", {className: "k-buy"}), "自動購入した舟券"), h("span", {}, h("i", {className: "k-plan"}), "毎日1,000円ならこの3点 (300円ずつ)"),
+            h("span", {}, h("i", {className: "k-dim"}), "締切・外れ"))),
+        h("section", {}, h("h2", {textContent: "なぜこの買い目？"}), why)),
+      await modelSection());
+    if (isToday && (bought.found || link)) timer = setTimeout(() => el.isConnected && load(), 120e3);  // 購入が入ったら2分以内に色が付く
+  };
+  const step = n => { d.value = addDays(d.value, n); load(); };
+  d.onchange = load;
+  el.append(h("div", {className: "bar"}, h("button", {className: "btn sub", textContent: "◀ 前の日", onclick: () => step(-1)}), d,
+    h("button", {className: "btn sub", textContent: "次の日 ▶", onclick: () => step(1)}),
+    h("button", {className: "btn sub", textContent: "今日", onclick: () => { d.value = today(); load(); }}),
+    h("button", {className: "btn", textContent: "予想する", dataset: {run: 1}, onclick: () => run("predict", d.value)})), out);
+  load();
+}};
+const tile = (label, v, sub, cls = "") => h("div", {className: "tile " + cls}, h("span", {className: "lb", textContent: label}), h("b", {textContent: v}), h("span", {className: "sb", textContent: sub || ""}));
+
+// 予想モデルと学習データ (前の「学習・データ」タブの内容) と、これまでの買い目の成績のグラフ
+async function modelSection() {
+  const [s, hist, bt] = await Promise.all([api("/api/status").catch(() => ({})), api("/api/tophist").catch(() => null), api("/api/seiseki?src=backtest").catch(() => null)]);
+  const days = hist ? hist.days.filter(x => x.top3.n || x.top10.n) : [];
+  const sum = k => days.reduce((a, x) => ({cost: a.cost + x[k].cost, pay: a.pay + x[k].pay, hits: a.hits + x[k].hits, n: a.n + x[k].n}), {cost: 0, pay: 0, hits: 0, n: 0});
+  const t3 = sum("top3"), t10 = sum("top10");
+  const btAll = bt && bt.periods["全期間"] ? bt.periods["全期間"] : null;
+  const btTan = btAll ? btAll.rows.find(r => r["区分"] === "単勝" && String(r["項目"]).startsWith("単勝の買い目")) : null;
+  const fmtD = v => v ? v.replaceAll("-", "/") : "?";
+  const box = h("section", {className: "model"},
+    h("h2", {textContent: "予想モデルと学習データ"}),
+    h("div", {className: "tiles"},
+      tile("データ", `${fmtD(s.db_last)} まで`, "1997年からの全レースの成績・番組表"),
+      tile("学習に使った期間", s.train ? `${fmtD(s.train[0])}〜${fmtD(s.val ? s.val[1] : s.train[1])}` : `${fmtD(s.trained)} まで`, s.val ? `うち ${fmtD(s.val[0])}〜 の30日は答え合わせ用` : "直近2年"),
+      tile("最後に学習した日", fmtD(s.trained), STATIC ? `ページ更新 ${(s.updated || "?").replace("T", " ")}` : `学習に使う装置: ${s.device === "gpu" ? "GPU" : "CPU"}`),
+      btTan ? tile(`過去の検証 (${btAll.from.slice(0, 4)}〜${btAll.to.slice(0, 4)})`, pct(btTan["回収率"]), `期待値1以上の単勝 ${(+btTan["点数"]).toLocaleString()}点の回収率`) : ""),
+    h("p", {className: "note", textContent: "モデル (LightGBM) は、選手の勝率・級別・コース別の成績、モーター・ボートの成績、今節・当地の成績、枠番などから各艇の1着確率を出し、別のモデルで予想オッズを見積もります。" +
+      "毎朝、昨日の成績を取り込んで直近2年のデータで学習し直します。毎日1,000円の買い方 (上位3点を300円ずつ) は、過去5年の検証で回収率 約124%でした (検証の値で、実績ではありません)。"}),
+    days.length ? h("div", {className: "card"},
+      h("h3", {style: "margin:0 0 2px", textContent: `実際の予想での買い目の収支 (積み上げ、${days[0].date.slice(5).replace("-", "/")}〜${days[days.length - 1].date.slice(5).replace("-", "/")})`}),
+      h("p", {className: "note", style: "margin:0 0 4px", textContent: `上位3点 × 300円: 回収率 ${pct(t3.pay / t3.cost)} (${t3.hits}/${t3.n}点的中)。上位10点 × 100円: 回収率 ${pct(t10.pay / t10.cost)} (${t10.hits}/${t10.n}点的中)。` +
+        "毎日の予想を、そのまま買っていたらの数字です (自動購入の実際の収支は自動投票パネルの記録)。グラフに指を置くと日ごとの数字が出ます。"}),
+      profitChart(days)) : "");
+  if (!STATIC) {
+    const row = (label, cmd, note) => h("div", {className: "bar"}, h("button", {className: "btn sub", textContent: label, dataset: {run: 1}, onclick: () => run(cmd, today())}),
+      h("span", {className: "note", textContent: note}));
+    box.append(h("details", {className: "card"}, h("summary", {textContent: "データの取り込み・学習し直し (このパソコンで動かす)"}),
+      row("データを取り込む", "update", "DB の最終日の翌日〜昨日の成績と番組表を公式サイトから取り込みます (数分)"),
+      row("学習し直す", "train", "直近2年のデータで予想モデルを作り直します (40分〜1時間半。GPU があれば短くなります)"),
+      row("毎朝の処理を今すぐ", "daily", "取り込み → 昨日の答え合わせ → (月曜は振り返り) → 学習し直し"),
+      s.db ? "" : row("DB をダウンロード", "setup", "GitHub の Release から過去の成績 (約1.1GB) を取得します")));
+  }
+  return box;
+}
+
 const PAGES = {
+  home: HOME_PAGE,
   matome: {title: "今週のまとめ", async render(el) {
     el.append(h("div", {className: "note", textContent: "読み込み中…"}));
     const [wk, bt, real, adv] = await Promise.all([loadWeek(), api("/api/seiseki?src=backtest").catch(() => null),
@@ -1288,58 +1576,11 @@ const PAGES = {
           (s.buy ? "「買いのレース」= 単勝の買い目 (期待値1以上) があったレース。そのレースで3連単・3連複も買っていたらの成績も出しています。" : "") +
           "評価: ◎ 良い / ○ まずまず / △ 今ひとつ / × 悪い。回収率は100%以上で黒字。ボートレースの払戻率は約75%なので、75%未満はでたらめに買うより悪い買い方です。"}),
         box,
-        s.years ? h("details", {}, h("summary", {textContent: "年ごと (年ごとの変化は「年ごとの実績」のグラフで見られます)"}), table(byCols("年"), s.years)) : "",
-        s.months ? h("details", {open: !s.years}, h("summary", {textContent: `月ごと (${s.months.length}か月)`}), table(byCols("月"), s.months)) : "",
+        s.months ? h("details", {open: true}, h("summary", {textContent: `月ごと (${s.months.length}か月)`}), table(byCols("月"), s.months)) : "",
         h("details", {open: !s.years}, h("summary", {textContent: `日ごと (直近${s.days.length}日。カレンダーでも見られます)`}), table(byCols("日付"), s.days)));
     };
     src.onchange = load;
     load();
-  }},
-
-  jisseki: {title: "年ごとの実績", async render(el) {
-    el.append(h("div", {className: "note", textContent: "読み込み中…"}));
-    const [bt, real] = await Promise.all([api("/api/seiseki?src=backtest").catch(() => null), api("/api/seiseki").catch(() => null)]);
-    el.replaceChildren();
-    if (!bt || !bt.years) { el.append(h("p", {}, "過去の検証がまだありません。")); return; }
-    const years = bt.years.slice().sort((a, b) => a["年"].localeCompare(b["年"]));
-    const all = periodRow(bt.periods["全期間"].rows, "通算");
-    const p = bt.periods["全期間"];
-    const tanHit = y => y["単勝点数"] ? y["単勝的中"] / y["単勝点数"] : null;
-    const bal = y => y["単勝点数"] ? y["単勝点数"] * 100 * ((y["単勝回収率"] || 0) - 1) : null;
-    el.append(h("h2", {textContent: `過去の検証 ${p.from}〜${p.to} (${years.length}年、${(all["レース"] || 0).toLocaleString()}レース)`}),
-      h("div", {className: "kpis"},
-        kpi("単勝の買い目の回収率", pct(all["単勝回収率"]), "past"),
-        kpi("単勝の買い目の的中率", pct(tanHit(all)), "past"),
-        kpi("黒字の年", `${years.filter(y => (y["単勝回収率"] || 0) >= 1).length} / ${years.length}年`, "past"),
-        kpi("本命の1着率", pct(all["本命1着率"]), "past"), kpi("3連単上位5点の回収率", pct(all["3連単上位5点回収率"]), "past")),
-      h("p", {className: "note", textContent: `1年ずつ、その年より前のデータだけで学習したモデルで予想し直して答え合わせした成績です (未来のデータは使っていないので、毎日の予想と同じ条件)。直前情報・実際のオッズは使わない前日の予想です。${p.from.slice(0, 4)}年は${+p.from.slice(5, 7)}月${+p.from.slice(8)}日から、${p.to.slice(0, 4)}年は${+p.to.slice(5, 7)}月${+p.to.slice(8)}日までの途中の年です。`}));
-    const xs = years.map(y => y["年"].slice(2) + "年");
-    const card = (title, note, chart) => h("div", {className: "card"}, h("h3", {style: "margin-top:0", textContent: title}), h("div", {className: "note", textContent: note}), chart);
-    el.append(h("div", {className: "charts"},
-      card("単勝の買い目の回収率", "破線の100%より上 (緑) が黒字の年。", divBars(xs, years.map(y => y["単勝回収率"]), {ref: 1, refLabel: "100% 黒字"})),
-      card("単勝の買い目の的中率", `破線 = 10年の通算 ${pct(tanHit(all))}。緑はそれより当たった年。`, divBars(xs, years.map(tanHit), {ref: tanHit(all), refLabel: `通算 ${pct(tanHit(all))}`})),
-      card("本命の1着率", `破線 = 10年の通算 ${pct(all["本命1着率"])}。`, divBars(xs, years.map(y => y["本命1着率"]), {ref: all["本命1着率"], refLabel: `通算 ${pct(all["本命1着率"])}`})),
-      card("3連単上位5点の回収率", "破線 = 払戻率 約75% (でたらめに買ったとき)。", divBars(xs, years.map(y => y["3連単上位5点回収率"]), {ref: 0.75, refLabel: "75% 払戻率"}))));
-    const realRows = [];
-    if (real) {
-      if (real.years) real.years.forEach(y => realRows.push({...y, "年": `${y["年"]} 実際`, real: true}));
-      else { const rp = real.periods["全期間"]; realRows.push({...periodRow(rp.rows, `実際 ${rp.from}〜${rp.to}`), real: true}); }
-    }
-    const prev = {};
-    years.forEach((y, i) => prev[y["年"]] = years[i - 1]);
-    const withD = (f, fmt = pct) => r => { const pv = !r.real && prev[r["年"]]; return h("span", {}, fmt(f(r)), pv ? delta(f(r), f(pv)) : ""); };
-    el.append(h("h2", {textContent: "年ごとの的中率・回収率"}),
-      table([["評価", r => grade(r["評価"])], ["年", "年", "l"],
-        ["単勝 点数", r => r["単勝点数"] == null ? "" : r["単勝点数"].toLocaleString(), "", r => r["単勝点数"]],
-        ["単勝 的中率", withD(tanHit), "", tanHit], ["単勝 回収率", withD(r => r["単勝回収率"]), "", r => r["単勝回収率"]],
-        ["単勝 収支", r => signYen(bal(r)), "", bal],
-        ["本命1着率", withD(r => r["本命1着率"]), "", r => r["本命1着率"]],
-        ["レース", r => r["レース"] == null ? "" : r["レース"].toLocaleString(), "", r => r["レース"]],
-        ["予想着順 的中", r => pct(r["予想着順的中率"])],
-        ["3連単5点 的中", r => pct(r["3連単上位5点的中率"])], ["3連単5点 回収", withD(r => r["3連単上位5点回収率"]), "", r => r["3連単上位5点回収率"]],
-        ["一番良かった3連単・3連複", "一番良かった買い方", "l"], ["その回収率", r => pct(r["その回収率"])], ["備考", "備考", "memo"]],
-        [...realRows, ...years.slice().reverse()], r => r.real ? "hi" : ""),
-      h("p", {className: "note", textContent: "▲▼ は前の年からの増減 (ポイント)。橙の行は実際に予想して答え合わせした分です。見出しを押すと並べ替えます。評価: ◎ 良い / ○ まずまず / △ 今ひとつ / × 悪い。買い方ごとの詳しい成績は「成績」にあります。"}));
   }},
 
   review: {title: "先週の振り返り", async render(el) {
@@ -1360,74 +1601,27 @@ const PAGES = {
     } catch (e) { out.append(h("p", {className: "err", textContent: e.message})); }
   }},
 
-  racer: {title: "選手の成績", async render(el) {
-    const q = h("input", {type: "text", placeholder: "登録番号 または 名前", value: state.racerQ || ""});
-    const out = h("div");
-    const go = async () => {
-      state.racerQ = q.value;
-      out.replaceChildren(h("div", {className: "note", textContent: "読み込み中… (その日の最初の1回は1分ほどかかります)"}));
-      try {
-        const j = await api(`/api/racers?q=${encodeURIComponent(q.value)}`);
-        if (!j.rows.length) { out.replaceChildren(h("p", {textContent: "見つかりません"})); return; }
-        out.replaceChildren(table([["登録番号", "登録番号"], ["名前", "名前", "l"], ["級", "級別"], ["支部", "支部"], ["年齢", "年齢"],
-          ["出走", "出走"], ["1着率", r => pct(r["1着率"])], ["2連率", r => pct(r["2連率"])], ["3連率", r => pct(r["3連率"])],
-          ["平均ST", r => r["平均ST"] == null ? "" : r["平均ST"].toFixed(2)], ["F", "フライング"],
-          ["単勝回収率", r => pct(r["単勝回収率"])], ["複勝回収率", r => pct(r["複勝回収率"])],
-          ...[1, 2, 3, 4, 5, 6].map(l => [`${l}号艇 1着率(出走)`, r => r[`${l}号艇 出走`] ? `${pct0(r[`${l}号艇 1着率`])} (${r[`${l}号艇 出走`]})` : ""])],
-          j.rows), h("p", {className: "note", textContent: "直近1年の成績。回収率は毎回100円買ったときの払戻 / 購入額。"}));
-      } catch (e) { out.replaceChildren(h("p", {className: "err", textContent: e.message})); }
-    };
-    q.onkeydown = e => e.key === "Enter" && go();
-    el.append(h("div", {className: "bar"}, q, h("button", {className: "btn", textContent: "探す", onclick: go})), out);
-    if (q.value) go();
-  }},
-
-  data: {title: "学習・データ", async render(el) {
-    let s = {};
-    try { s = await api("/api/status"); } catch {}
-    if (STATIC) {
-      const d = s.dates || {};
-      el.append(h("div", {className: "card"},
-        h("div", {}, `最終更新: ${(s.updated || "?").replace("T", " ")}`),
-        h("div", {}, `データ (DB): ${s.db_last || "?"} の成績まで`),
-        h("div", {}, `予想モデル: ${s.trained || "?"} のデータまでで学習`),
-        h("div", {}, `予想 ${(d.predictions || []).length}日分・答え合わせ ${(d.check || []).length}日分`),
-        h("div", {className: "note", textContent: "このページは GitHub Actions が毎朝、前の日の成績ファイルが出しだい (深夜1時〜9時) 自動で更新します (成績の取り込み → 昨日の答え合わせ → 月曜は先週の振り返り → 昨日までのデータで学習し直し → 今日と明日の予想)。展示タイム・実際のオッズでの直前のおすすめは、パソコンのサーバーと Chrome 拡張機能でだけ見られます。"})));
-      return;
-    }
-    const row = (label, cmd, note) => h("div", {className: "card"},
-      h("div", {className: "bar"}, h("button", {className: "btn", textContent: label, dataset: {run: 1}, onclick: () => run(cmd, today())}),
-        h("span", {className: "note", textContent: note})));
-    el.append(
-      h("div", {className: "card"},
-        h("div", {}, `データ (DB): ${s.db ? (s.db_last || "?") + " の成績まで" : "まだありません"}`),
-        h("div", {}, `予想モデル: ${s.model ? (s.trained || "?") + " のデータまでで学習" : "まだありません"}` +
-          `${s.late_model ? " (直前情報のモデルあり)" : ""}`),
-        h("div", {}, `学習に使う装置: ${s.device === "gpu" ? "GPU" : "CPU"}`),
-        h("div", {className: "note", textContent: "GPU は LightGBM の OpenCL 版で使います (NVIDIA・AMD・Intel のグラフィックドライバーが入っていれば自動)。使えないときは CPU の全コアで学習します。"})),
-      row("データを取り込む", "update", "DB の最終日の翌日〜昨日の成績と番組表を公式サイトから取り込みます (数分)"),
-      row("学習し直す", "train", "直近2年のデータで予想モデルを作り直します (40分〜1時間半。GPU があれば短くなります)"),
-      row("毎朝の処理を今すぐ", "daily", "取り込み → 昨日の答え合わせ → (月曜は振り返り) → 学習し直し"),
-      s.db ? "" : row("DB をダウンロード", "setup", "GitHub の Release から過去の成績 (約1.1GB) を取得します"));
-  }},
 };
 
 const state = {filter: {}};
-let current = "matome";
+let current = "home";
 function show(name) {
   current = name;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.page === name));
   const el = h("div");  // 画面ごとに新しい箱 (前の画面の読み込みが遅れて終わっても、今の画面を書き換えない)
   $("#main").replaceChildren(el);
   PAGES[name].render(el).then(() => pollJob());
-  try { localStorage.setItem("page", name); } catch {}
+  $("#more").open = name !== "home" && $("#more").open;
 }
-$("#tabs").append(...Object.entries(PAGES).map(([k, p]) =>
-  h("button", {textContent: p.title, dataset: {page: k}, onclick: () => show(k)})));
-let first = "matome";
-try { first = localStorage.getItem("page") || "matome"; } catch {}
+// メイン画面 (本日の買い目) を大きく。ほかの解析は「くわしく見る」の中
+const MORE = ["today", "osusume", "calendar", "check", "seiseki", "matome", "review"];
+PAGES.today.title = "全レースの予想";
+PAGES.osusume.title = "おすすめ舟券 (予算で絞る)";
+const navBtn = k => h("button", {textContent: PAGES[k].title, dataset: {page: k}, onclick: () => show(k)});
+$("#tabs").append(h("button", {className: "home", textContent: "本日の買い目", dataset: {page: "home"}, onclick: () => show("home")}),
+  h("details", {id: "more"}, h("summary", {textContent: "くわしく見る"}), h("div", {className: "menu"}, ...MORE.map(navBtn))));
 loadStatus();
-show(PAGES[first] ? first : "matome");
+show("home");
 </script>
 </body>
 </html>
