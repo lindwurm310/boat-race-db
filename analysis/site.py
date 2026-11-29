@@ -75,6 +75,8 @@ def main():
     s = seiseki.build(os.path.join(a.pred, "backtest")) or seiseki.saved()  # 過去10年を予想し直した分
     if s:
         dump(os.path.join(data, "seiseki_backtest.json"), s)
+    import top  # メイン画面「本日の買い目」の、これまでの上位3点・上位10点の成績
+    dump(os.path.join(data, "tophist.json"), top.history(a.pred))
     reviews = sorted([f for f in files if f.startswith("review_") and f.endswith(".txt")], reverse=True)[:20]
     items = []
     for f in reviews:
@@ -85,15 +87,6 @@ def main():
     if os.path.exists(adv):
         with open(adv, encoding="utf-8-sig") as fh:
             dump(os.path.join(data, "advice.json"), {"text": fh.read()})
-    if os.path.exists(a.db) and not any(f.endswith("_racers.pkl") for f in files):
-        import yosou  # 直近1年の選手成績を作る (predictions/YYYYMMDD_racers.pkl)
-        yosou.racer_stats(argparse.Namespace(date=dt.date.today().isoformat(), db=a.db))
-        files = sorted(os.listdir(a.pred))
-    racers = sorted([f for f in files if f.endswith("_racers.pkl")])
-    if racers:  # 直近1年の選手成績 (30走以上)
-        t = pd.read_pickle(os.path.join(a.pred, racers[-1]))
-        t = t[t["出走"] >= 30]
-        dump(os.path.join(data, "racers.json"), {"rows": [{"登録番号": k, **v} for k, v in t.to_dict("index").items()]})
     status = {"static": True, "updated": dt.datetime.now().isoformat(timespec="minutes"), "dates": dates,
               "db": os.path.exists(a.db), "model": os.path.exists(os.path.join(a.model, "win.txt"))}
     if status["db"]:
@@ -102,7 +95,8 @@ def main():
     tj = os.path.join(a.model, "trained.json")
     if os.path.exists(tj):
         with open(tj, encoding="utf-8") as f:
-            status["trained"] = json.load(f)["data_end"]
+            tj = json.load(f)
+        status["trained"], status["train"], status["val"] = tj["data_end"], tj.get("train"), tj.get("val")
     dump(os.path.join(data, "status.json"), status)
     print(f"{a.out}: 予想 {len(dates['predictions'])}日 / 答え合わせ {len(dates['check'])}日 / 振り返り {len(items)}件")
 

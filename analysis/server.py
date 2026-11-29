@@ -1,6 +1,6 @@
 """yosou serve: Chrome から全部の機能を使うためのサーバー (http://127.0.0.1:8765/)。
 
-  /                    操作画面 (web/index.html)。今日の予想・カレンダー・答え合わせ・成績・振り返り・選手・学習
+  /                    操作画面 (web/index.html)。本日の買い目 (メイン画面)・カレンダー・答え合わせ・成績・振り返り
   /recommend           拡張機能が boatrace.jp のレースのページに出す、直前情報とオッズでの予想
   /api/...             操作画面が使う。重い処理 (予想・学習など) は1つずつ裏で動かし、/api/job で進み具合を返す
 
@@ -165,6 +165,12 @@ class App:
             except Exception:
                 st["db_last"] = None
         st["trained"] = y.trained_end(a)
+        try:  # 学習に使った期間 (メイン画面の「予想モデルと学習データ」)
+            with open(os.path.join(a.model, "trained.json"), encoding="utf-8") as f:
+                tj = json.load(f)
+            st["train"], st["val"] = tj.get("train"), tj.get("val")
+        except (OSError, ValueError):
+            pass
         st["model"] = os.path.exists(os.path.join(a.model, "win.txt"))
         st["late_model"] = os.path.exists(os.path.join(a.model, "late", "win.txt"))
         st["today_pred"] = os.path.exists(y.day_path(st["today"], ".csv"))
@@ -240,6 +246,14 @@ class App:
                 items.append({"file": f, "text": fh.read()})
         return 200, {"items": items}
 
+    def tophist(self):
+        import top
+        return 200, top.history(self.y.OUT)
+
+    def bought(self, date):
+        import top
+        return 200, top.bought(date)
+
     def racers(self, q):
         b = self.y.with_date(self.a, dt.date.today().isoformat())
         with contextlib.redirect_stdout(io.StringIO()):
@@ -294,6 +308,8 @@ def make_handler(app):
                     "/api/advice": app.advice,
                     "/api/seiseki": lambda: app.seiseki((q.get("src") or [""])[0]),
                     "/api/racers": lambda: app.racers((q.get("q") or [""])[0]),
+                    "/api/tophist": app.tophist,
+                    "/api/bought": lambda: app.bought(date),
                 }
                 if u.path not in routes:
                     return self.send(404, {"error": "not found"})
