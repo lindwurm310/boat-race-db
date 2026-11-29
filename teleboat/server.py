@@ -863,6 +863,9 @@ def make_handler(app):
                 return None
             u = urlparse(self.path)
             q = parse_qs(u.query)
+            if u.path == "/api/site_bought" and self.command == "GET":
+                self.site_bought(q)
+                return None
             ok, cookie = self.authed(q)
             if not ok and u.path == "/login" and self.command == "POST":
                 return u, q, None
@@ -873,6 +876,29 @@ def make_handler(app):
                     self.send(401, {"error": "ログインしてください"})
                 return None
             return u, q, cookie
+
+        def site_bought(self, q):
+            """予想サイトのメイン画面が、買った舟券に色を付けるために読む (読むだけ。鍵は設定の site_key)。
+            GitHub Pages など別のアドレスから読むので CORS を付ける。鍵の間違いは合言葉の間違いと一緒に数える"""
+            import hmac
+            cors = {"Access-Control-Allow-Origin": "*"}
+            given = q.get("k", [""])[0]
+            if FAILS.blocked() or not given or not hmac.compare_digest(given, store.load_settings()["site_key"]):
+                if given:
+                    FAILS.add()
+                self.send(401, {"error": "連携の鍵が違います。パネルの「予想サイトと連携」からもう一度開いてください"}, extra=cors)
+                return
+            date = q.get("date", [""])[0] or store.today()
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                self.send(400, {"error": "日付がおかしいです"}, extra=cors)
+                return
+            s = store.load_settings()
+            st = store.load_state(date)
+            keep = ("key", "race_id", "venue", "rno", "bet", "boat", "stake", "deadline", "ev", "at", "panel")
+            tickets = [dict({k: t.get(k) for k in keep}, panel_name=store.panel_name(s["panels"][t["panel"] - 1], t["panel"])
+                            if 1 <= t["panel"] <= store.PANELS else f"投票パネル{t['panel']}")
+                       for t in store.day_tickets(st, date)]
+            self.send(200, {"date": date, "tickets": tickets, "spent": st.get("spent", 0), "version": bot.VERSION}, extra=cors)
 
         def do_GET(self):
             g = self.guard()

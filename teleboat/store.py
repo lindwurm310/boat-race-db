@@ -173,8 +173,10 @@ def load_settings():
     """パスワード類は「設定済みかどうか」だけ返す"""
     with _lock:
         d = _read()
-        if not d.get("token"):
-            d["token"] = secrets.token_urlsafe(12)
+        if not d.get("token") or not d.get("site_key"):
+            d["token"] = d.get("token") or secrets.token_urlsafe(12)
+            # 予想サイトが「今日買った舟券」だけを読むための鍵 (合言葉とは別。操作はできない)
+            d["site_key"] = d.get("site_key") or secrets.token_urlsafe(16)
             _write(d)
     out = {k: d.get(k, v) for k, v in DEFAULTS.items()}
     out["panels"] = _panels(d)
@@ -183,6 +185,7 @@ def load_settings():
     out["cap"] = sum((min(p["month_budget"], p["month_day_max"]) if p["month_day_max"] else p["month_budget"]) if p["strategy"] == "month" else p["budget"]
                      for p in out["panels"] if p["on"])
     out["token"] = d["token"]
+    out["site_key"] = d["site_key"]
     out["secrets_set"] = {k: bool(d.get("secret_" + k)) for k in SECRET_KEYS}
     out["panel_pw_set"] = bool(d.get("panel_pw"))
     return out

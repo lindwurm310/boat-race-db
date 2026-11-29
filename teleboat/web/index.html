@@ -151,7 +151,9 @@ select { max-width:100%; text-overflow:ellipsis; }
           <button id="resetAuto">今日の自動実行をもう一度できるようにする</button>
           <button id="resetDep">今日の入金の記録を消す</button>
           <button id="newToken">合言葉を作り直す</button>
+          <button id="siteLink">予想サイトと連携</button>
         </div>
+        <p class="msg">予想サイトと連携: 押すと予想サイト（メイン画面）が開き、この端末で、自動投票で買った舟券に色が付くようになります。予想サイトが読めるのは今日買った舟券の一覧だけです（操作はできません）。外出先から https で開いているときに使ってください。</p>
         <div class="msg" id="setMsg"></div>
       </details>
     </section>
@@ -532,6 +534,10 @@ $("newToken").onclick = async () => {
     history.replaceState(null, "", "/");
     $("setMsg").textContent = "作り直しました。ほかの端末で開くときの新しい URL: " + url;
   } catch (e) { $("setMsg").textContent = "できませんでした: " + e.message; }
+};
+$("siteLink").onclick = () => {
+  if (!S || !S.settings.site_key) { $("setMsg").textContent = "読み込み中です。少し待ってから押してください"; return; }
+  window.open("https://lindwurm310.github.io/boat-race-db/#panel=" + encodeURIComponent(location.origin + "/") + "&k=" + encodeURIComponent(S.settings.site_key), "_blank");
 };
 // 予想サイトの「おすすめ舟券」から開いたとき: #site=1&ev=1.1&prob=0.1&budget=3000&points=5 (投票パネル1に入れる)
 function siteText(o) {
