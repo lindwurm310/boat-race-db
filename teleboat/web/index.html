@@ -178,6 +178,7 @@ select { max-width:100%; text-overflow:ellipsis; }
           </select></label>
         <label data-for="value hit long site tri trio">1回の投票で使う金額（円）<input id="p_budget" type="number" step="100" min="100" inputmode="numeric"></label>
         <label data-for="value hit long tri trio">1回に買う点数（最大）<input id="p_points" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
+        <label>1枚あたりの最低金額（円・100円単位）<input id="p_stake_min" type="number" step="100" min="100" inputmode="numeric"></label>
         <label class="chk"><input id="p_weighted" type="checkbox"> 期待値が高い舟券ほど多く振り分ける（オフ = 均等）</label>
         <label>このパネルの1か月の上限（円・0 = 決めない）<input id="p_month_max" type="number" step="100" min="0" inputmode="numeric"></label>
         <label class="chk"><input id="p_auto" type="checkbox"> 毎日自動で実行する（このパネルだけで）</label>
@@ -370,7 +371,7 @@ function fillPanel() {
   pFilled = tab;
   const p = S.settings.panels[tab - 1];
   $("p_on").checked = p.on; $("p_name").value = p.name || ""; $("p_strategy").value = p.strategy;
-  $("p_budget").value = p.budget; $("p_points").value = p.points; $("p_weighted").checked = p.weighted !== false; $("p_month_max").value = p.month_max || 0; $("p_auto").checked = p.auto; $("p_auto_time").value = p.auto_time; $("p_mode").value = p.mode; $("p_per_race").value = p.per_race || 1;
+  $("p_budget").value = p.budget; $("p_points").value = p.points; $("p_weighted").checked = p.weighted !== false; $("p_stake_min").value = p.stake_min || 100; $("p_month_max").value = p.month_max || 0; $("p_auto").checked = p.auto; $("p_auto_time").value = p.auto_time; $("p_mode").value = p.mode; $("p_per_race").value = p.per_race || 1;
   $("p_min_prob").value = Math.round((p.min_prob || 0) * 100); $("p_min_ev").value = p.min_ev ?? 1; $("p_min_odds").value = p.min_odds ?? 1;
   $("p_month_budget").value = p.month_budget; $("p_month_points").value = p.month_points; $("p_month_reinvest").checked = p.month_reinvest; $("p_month_day_max").value = p.month_day_max || 0; $("p_month_stake_max").value = p.month_stake_max || 0;
   $("siteSum").textContent = siteText(p);
@@ -381,7 +382,7 @@ function fillPanel() {
 $("p_save").onclick = async () => {
   const i = tab;
   const body = {panel: i, on: $("p_on").checked, name: $("p_name").value.trim(), strategy: $("p_strategy").value,
-    budget: +$("p_budget").value, points: +$("p_points").value || 3, weighted: $("p_weighted").checked, month_max: +$("p_month_max").value || 0, auto: $("p_auto").checked, auto_time: $("p_auto_time").value || "09:30", mode: $("p_mode").value, per_race: +$("p_per_race").value || 1,
+    budget: +$("p_budget").value, points: +$("p_points").value || 3, weighted: $("p_weighted").checked, stake_min: +$("p_stake_min").value || 100, month_max: +$("p_month_max").value || 0, auto: $("p_auto").checked, auto_time: $("p_auto_time").value || "09:30", mode: $("p_mode").value, per_race: +$("p_per_race").value || 1,
     min_prob: (+$("p_min_prob").value || 0) / 100, min_ev: +$("p_min_ev").value || 0, min_odds: +$("p_min_odds").value || 1,
     month_budget: +$("p_month_budget").value || 0, month_points: +$("p_month_points").value || 3, month_reinvest: $("p_month_reinvest").checked, month_day_max: +$("p_month_day_max").value || 0, month_stake_max: +$("p_month_stake_max").value || 0};
   try {
