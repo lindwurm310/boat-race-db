@@ -25,7 +25,7 @@ TOP_URL = os.environ.get("TELEBOAT_URL", "https://ib.mbrace.or.jp/")  # テス�
 CHECK_URL = os.environ.get("TELEBOAT_CHECK_URL", "https://lindwurm310.github.io/boat-race-db/data/check/{date}.json")  # 答え合わせ (翌朝できる)
 PRED_URL = os.environ.get("TELEBOAT_PRED_URL", "https://lindwurm310.github.io/boat-race-db/data/predictions/{date}.json")
 MARGIN_MIN = 3  # 締切まで3分を切ったレースは買わない
-VERSION = "2026-11-29b"  # ログの最初に出す (更新が入ったかを確かめるため)
+VERSION = "2026-12-01a"  # ログの最初に出す (更新が入ったかを確かめるため)
 # テレボートの画面に出る場名 (予想の「琵琶湖」は画面では「びわこ」)
 JYO = dict(zip([f"{i:02d}" for i in range(1, 25)], "桐生 戸田 江戸川 平和島 多摩川 浜名湖 蒲郡 常滑 津 三国 びわこ 住之江 尼崎 鳴門 丸亀 児島 宮島 徳山 下関 若松 芦屋 福岡 唐津 大村".split()))
 
@@ -247,23 +247,25 @@ def month_budget_today(settings, month, date):
     return budget, why
 
 
-def allocate(cands, budget, weighted=True, cap=0):
+def allocate(cands, budget, weighted=True, cap=0, floor=100):
     """予算を舟券に振り分ける (100円単位・1点最低100円)。weighted なら期待値が高いほど多く。
     重み = 期待値 − 0.9 (期待値1.1 → 0.2、1.5 → 0.6 で3倍)。
     cap (円) を決めたら1点の金額はそれまで。超えた分はほかの舟券に回し、全部が上限なら残りは使わない。
+    floor (円) は1点の最低金額 (100円単位)。全部に配れなければ空を返す。
     返す: 金額のリスト (cands と同じ順)"""
     n = len(cands)
     units = budget // 100
     cu = cap // 100 if cap else 0
     if cu:
         units = min(units, cu * n)
-    if not n or units < n:
+    fu = max(1, int(floor or 100) // 100)
+    if not n or units < n * fu:
         return []
     if weighted:
         w = [max(0.05, float(c.get("ev") or 0) - 0.9) for c in cands]
     else:
         w = [1.0] * n
-    got = [1] * n  # 1点100円ずつ配ってから、残りを重みで分ける
+    got = [fu] * n  # 1点に最低金額ずつ配ってから、残りを重みで分ける
     free = list(range(n))
     while True:
         rest = units - sum(got)
@@ -326,17 +328,20 @@ def plan(all_picks, settings, state, balance=None, now=None, room_limit=None, mo
             notes.append(f"このパネルの1か月の上限 {mmax:,}円 まであと {mroom:,}円")
     if room_limit is not None and room_limit < room:
         room = max(0, room_limit)
-    n = min(points, len(by_ev), room // 100)
+    floor = max(100, int(settings.get("stake_min") or 100) // 100 * 100)  # 1枚あたりの最低金額
+    n = min(points, len(by_ev), room // floor)
+    if floor > 100 and 0 < room // floor < min(points, len(by_ev)):
+        notes.append(f"1枚の最低金額 {floor:,}円 なので {room // floor}点 にしました")
     want, stakes = [], []
     if n:
         want = by_ev[:n]
         cap = int(settings.get("month_stake_max") or 0) if strategy == "month" else 0
-        stakes = allocate(want, room // 100 * 100, settings.get("weighted", True), cap)
+        stakes = allocate(want, room // 100 * 100, settings.get("weighted", True), cap, floor)
         if cap and sum(stakes) < room // 100 * 100:
             notes.append(f"1点の上限 {cap:,}円 までなので {sum(stakes):,}円 だけ買います")
         want = [dict(x, stake=st) for x, st in zip(want, stakes)]
-    elif by_ev and room < 100:
-        notes.append("今回使える金額が100円未満なので買いません")
+    elif by_ev and room < floor:
+        notes.append(f"今回使える金額が1枚の最低金額 {floor:,}円 に足りないので買いません")
     total = sum(stakes)
     return {
         "want": want,                 # 今回買う分 (stake つき)

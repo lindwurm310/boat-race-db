@@ -46,6 +46,7 @@ PANEL_DEFAULTS = {
     "budget": 1000,        # 1回の投票で使う金額 (円)。点数の舟券に振り分ける
     "points": 3,           # 1回に買う最大の点数
     "weighted": True,      # 期待値が高い舟券ほど多く振り分ける (False = 均等)
+    "stake_min": 100,      # 1枚 (1点) あたりの最低金額 (円・100円単位)
     "month_max": 0,        # このパネルの1か月の上限 (円)。0 = 決めない
     # 毎日の自動実行 (パネルごと。前の版の全体の設定を引き継ぐ)
     "auto": True,          # 毎日 auto_time に、このパネルだけで実行する
@@ -252,6 +253,10 @@ def _check_panel(p, i):
         raise ValueError(f"{name}: サイトの設定の期待値・1着確率がおかしいです")
     if p["site_budget"] < 0 or p["site_points"] < 0:
         raise ValueError(f"{name}: サイトの設定の予算・点数は0以上にしてください")
+    if p["stake_min"] < 100 or p["stake_min"] % 100:
+        raise ValueError(f"{name}: 1枚あたりの最低金額は100円以上・100円単位にしてください")
+    if p.get("month_stake_max") and p["month_stake_max"] < p["stake_min"]:
+        raise ValueError(f"{name}: 1点あたりの限度額が、1枚あたりの最低金額より小さくなっています")
     if p["month_max"] < 0 or p["month_max"] % 100:
         raise ValueError(f"{name}: 1か月の上限は100円単位にしてください (0 = 決めない)")
     if p["month_budget"] < 0 or p["month_budget"] % 100:
