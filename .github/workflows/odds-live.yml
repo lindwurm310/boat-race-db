@@ -1,7 +1,9 @@
 name: odds-live
 # 毎日、締切の 30・20・10・5・3・1 分前のオッズ (全券種) を記録して Release odds-live に置く。
-# GitHub の予定実行は遅れたり飛ばされたりするので、7時〜23時に毎時動かし、concurrency で1つずつ順に動かす。
-# 各回は「今」から最長 5 時間半 (23:59 まで) を取る。前の回が動いているあいだに来た回は待ってから、その時刻から続きを取る。
+# GitHub の予定実行 (schedule) はこのリポジトリではほとんど動かないので、各回が終わるときに次の回を
+# workflow_dispatch (chain=true) で自分で起こし、途切れずにつなぐ。schedule は鎖が切れたときの予備。
+# 各回は「今」から最長 5 時間半を受け持ち、その時刻まで動いてから次を起こす。0〜7時は何もせず待つだけ。
+# concurrency で同時には1つだけ (後から来た回は待ち、待っている回は1つに絞られるので鎖が増えない)。
 on:
   schedule:
     - cron: "35 22,23 * * *"     # 日本時間 07:35・08:35
@@ -11,10 +13,12 @@ on:
     paths: [analysis/more/live_test.txt]
   workflow_dispatch:
     inputs:
-      from: {description: "開始 (HH:MM 日本時間)", default: "00:00"}
-      to: {description: "終了 (HH:MM 日本時間)", default: "23:59"}
+      chain: {description: "true = 今から最長5時間半を取り、終わったら次の回を起こす", default: "true"}
+      from: {description: "chain=false のときの開始 (HH:MM 日本時間)", default: "00:00"}
+      to: {description: "chain=false のときの終了 (HH:MM 日本時間)", default: "23:59"}
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: odds-live
   cancel-in-progress: false
@@ -31,18 +35,34 @@ jobs:
           python-version: "3.12"
       - id: w
         run: |
-          H=$(date +%H)
-          if [ "${{ github.event_name }}" = "push" ]; then F=$(date +%H:%M); T=$(date -d '+60 min' +%H:%M); P=t$(date +%H%M)
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then F="${{ inputs.from }}"; T="${{ inputs.to }}"; P=m$(date +%H%M)
-          else F=$(date +%H:%M); T=$(date -d '+330 min' +%H:%M); P=s$(date +%H%M)
-            [ "$(date -d '+330 min' +%Y%m%d)" != "$(date +%Y%m%d)" ] && T=23:59; fi
-          echo "from=$F" >> "$GITHUB_OUTPUT"; echo "to=$T" >> "$GITHUB_OUTPUT"
-          echo "file=odds_live_$(date +%Y%m%d)_$P.jsonl.gz" >> "$GITHUB_OUTPUT"
-      - run: python analysis/more/odds_live.py --out ${{ steps.w.outputs.file }} --from ${{ steps.w.outputs.from }} --to ${{ steps.w.outputs.to }}
+          now=$(date +%s); today=$(date +%Y%m%d)
+          start=$(date -d "today 07:20" +%s); midnight=$(date -d "tomorrow 00:00" +%s)
+          end=$((now + 330 * 60)); [ $end -gt $midnight ] && end=$midnight
+          rec=1; chain=1
+          if [ "${{ github.event_name }}" = "push" ]; then F=$(date +%H:%M); T=$(date -d '+60 min' +%H:%M); P=t$(date +%H%M); chain=0
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.chain }}" != "true" ]; then
+            F="${{ inputs.from }}"; T="${{ inputs.to }}"; P=m$(date +%H%M); chain=0
+          else
+            if [ $now -lt $start ]; then rec=0; [ $end -gt $((start + 300)) ] && end=$((start + 300)); fi
+            F=$(date +%H:%M); T=$(date -d @$end +%H:%M); [ $end -eq $midnight ] && T=23:59; P=s$(date +%H%M)
+          fi
+          echo "from=$F" >> "$GITHUB_OUTPUT"; echo "to=$T" >> "$GITHUB_OUTPUT"; echo "end=$end" >> "$GITHUB_OUTPUT"
+          echo "rec=$rec" >> "$GITHUB_OUTPUT"; echo "chain=$chain" >> "$GITHUB_OUTPUT"
+          echo "file=odds_live_${today}_$P.jsonl.gz" >> "$GITHUB_OUTPUT"
+          echo "記録 $rec  $F〜$T  次を起こす $chain (〜$(date -d @$end +%m/%d\ %H:%M))"
+      - if: steps.w.outputs.rec == '1'
+        run: python analysis/more/odds_live.py --out ${{ steps.w.outputs.file }} --from ${{ steps.w.outputs.from }} --to ${{ steps.w.outputs.to }}
       - name: Release に置く
-        if: always()
+        if: always() && steps.w.outputs.rec == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view odds-live --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create odds-live --repo ${{ github.repository }} --prerelease --title "締切前のオッズの動き (毎日)" --notes "analysis/more/odds_live.py で記録した、締切の 30・20・10・5・3・1 分前のオッズ" || true
-          [ -s "${{ steps.w.outputs.file }}" ] && gh release upload odds-live "${{ steps.w.outputs.file }}" --repo ${{ github.repository }} --clobber
+          [ -s "${{ steps.w.outputs.file }}" ] && gh release upload odds-live "${{ steps.w.outputs.file }}" --repo ${{ github.repository }} --clobber || true
+      - name: 受け持ちの終わりまで待って、次の回を起こす
+        if: always() && steps.w.outputs.chain == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          w=$(( ${{ steps.w.outputs.end }} - $(date +%s) )); [ $w -gt 0 ] && sleep $w
+          gh api -X POST repos/${{ github.repository }}/actions/workflows/odds-live.yml/dispatches -f ref=${{ github.ref_name }} -f 'inputs[chain]=true'
