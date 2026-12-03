@@ -137,3 +137,58 @@ def add_weather(df, path):
 
 def add(df, db, fan, tide_hourly, tide_hilo, weather):
     return {"fan": add_fan(df, fan), "tide": add_tide(df, db, tide_hourly, tide_hilo), "wx": add_weather(df, weather)}
+
+
+# ---------------- BOATCAST のオリジナル展示 ----------------
+OT_COLS = {"一周": "lap", "半周ラップ": "lap", "まわり足": "turn", "直線": "str"}
+
+
+def read_oriten(paths):
+    """bc_*.jsonl.gz → (race_id, lane, ot_lap, ot_turn, ot_str)。値は秒 (小さいほど速い)。0 や空は欠け。"""
+    import glob
+    import gzip
+    import json
+    rows = []
+    for f in sorted(p for g in paths for p in glob.glob(g)):
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                x = json.loads(line)
+                t = (x.get("t") or {}).get("oriten")
+                if not t or not t.startswith("data="):
+                    continue
+                L = t.split("\n")
+                if len(L) < 4:
+                    continue
+                names = [OT_COLS.get(c.replace("　", "").strip()) for c in L[2].split("\t")]
+                rid = f"{x['d'].replace('-', '')}-{x['j']:02d}-{x['r']:02d}"
+                for row in L[3:]:
+                    c = row.split("\t")
+                    if len(c) < 3 or not c[0].strip().isdigit():
+                        continue
+                    d = {"race_id": rid, "lane": int(c[0])}
+                    for nm, v in zip(names, c[2:]):
+                        try:
+                            v = float(v)
+                        except ValueError:
+                            v = np.nan
+                        if nm:
+                            d["ot_" + nm] = v if v > 0 else np.nan
+                    rows.append(d)
+    return pd.DataFrame(rows).drop_duplicates(["race_id", "lane"])
+
+
+def add_oriten(df, paths):
+    o = read_oriten(paths)
+    base = ["ot_lap", "ot_turn", "ot_str"]
+    m = df[["race_id", "lane"]].merge(o, on=["race_id", "lane"], how="left")
+    g = m.groupby("race_id")
+    new = []
+    for c in base:
+        if c not in m:
+            m[c] = np.nan
+        df[c] = m[c].values.astype("float32")
+        df[c + "_d"] = (m[c] - g[c].transform("mean")).values.astype("float32")
+        df[c + "_rk"] = g[c].rank(method="min").values.astype("float32")
+        new += [c, c + "_d", c + "_rk"]
+    df["ot_any"] = m[base].notna().any(axis=1).values
+    return new

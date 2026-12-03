@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       years: ${{ steps.p.outputs.years }}
+      set: ${{ steps.p.outputs.set }}
+      days: ${{ steps.p.outputs.days }}
       only: ${{ steps.p.outputs.only }}
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +23,8 @@ jobs:
         run: |
           echo "years=$(jq -r .years analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
           echo "only=$(jq -c .only analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
+          echo "set=$(jq -r '.set // "more"' analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
+          echo "days=$(jq -r '.days // 730' analysis/more/bt.json)" >> "$GITHUB_OUTPUT"
   bt:
     needs: plan
     runs-on: ubuntu-latest
@@ -39,10 +43,12 @@ jobs:
       - name: 追加データ
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download more-data --repo ${{ github.repository }} -p '*.csv.gz' -D md
+        run: |
+          gh release download more-data --repo ${{ github.repository }} -p '*.csv.gz' -D md
+          if [ "${{ needs.plan.outputs.set }}" = "bc" ]; then gh release download boatcast-history --repo ${{ github.repository }} -p 'bc_*.jsonl.gz' -D bc; fi
       - run: >
           python analysis/extra/extra_bt.py --db boatrace.sqlite --years ${{ needs.plan.outputs.years }} --only ${{ matrix.i }}
-          --set more --fan md/fan.csv.gz --tide-hourly md/tide_hourly.csv.gz --tide-hilo md/tide_hilo.csv.gz
+          --days ${{ needs.plan.outputs.days }} --set ${{ needs.plan.outputs.set }} --bc 'bc/*.jsonl.gz' --fan md/fan.csv.gz --tide-hourly md/tide_hourly.csv.gz --tide-hilo md/tide_hilo.csv.gz
           --weather md/weather_bi.csv.gz --out out
       - name: 結果を置く
         if: always()
@@ -50,5 +56,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           rm -f out/corr_*.pkl
-          tar czf more_bt_${{ matrix.i }}.tar.gz out
-          gh release upload more-data more_bt_${{ matrix.i }}.tar.gz --repo ${{ github.repository }} --clobber
+          tar czf ${{ needs.plan.outputs.set }}_bt_${{ matrix.i }}.tar.gz out
+          gh release upload more-data ${{ needs.plan.outputs.set }}_bt_${{ matrix.i }}.tar.gz --repo ${{ github.repository }} --clobber

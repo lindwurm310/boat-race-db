@@ -8,6 +8,7 @@
   - late (直前): 展示 = なし + 展示タイム (前の検証の「展示」) と、それにスタート展示・チルト・当日体重・部品交換 を1つずつ足したもの、全部
   - 単勝の期待値に使うオッズのモデルは、なし・展示とも同じ特徴量 (勝率のモデルとそろえる)
   - more (追加で集めたデータ): なし = 今の予想 (V5_FEATS) と、それにファン手帳・潮位・気温水温を1つずつ足したもの、全部
+  - bc (BOATCAST のオリジナル展示): なし (V5_FEATS)・展示 (+展示タイム)・オリジナル展示 (+一周・まわり足・直線)。オリジナル展示があるレースだけ
   - 出力のファイルは tenji.py と同じ形 (<年>_<モデル>_check.csv など)。まとめは summary.py
 """
 import argparse
@@ -55,6 +56,11 @@ def groups_more(more):
     return {"なし": base} | {k: base + v for k, v in g.items()}
 
 
+def groups_bc(ot):
+    base = V4_FEATS + MOTOR_MEET  # 今の予想 (V5_FEATS)
+    return {"なし": base, "展示": base + EX, "オリジナル展示": base + EX + ot}
+
+
 def periods(end, years):
     for i in range(years, 0, -1):
         yield end - dt.timedelta(days=365 * i - 1), end - dt.timedelta(days=365 * (i - 1))
@@ -90,6 +96,10 @@ def run(a):
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "more"))
         import more_feats
         models = groups_more(more_feats.add(df, a.db, a.fan, a.tide_hourly, a.tide_hilo, a.weather))
+    elif a.set == "bc":  # BOATCAST のオリジナル展示 (analysis/more)
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "more"))
+        import more_feats
+        models = groups_bc(more_feats.add_oriten(df, a.bc))
     else:
         bi = pd.read_csv(a.bi)
         late = feats.add_late(df, bi)
@@ -108,6 +118,9 @@ def run(a):
         te = df[(d >= t0.isoformat()) & (d <= t1.isoformat())]
         if a.set == "late":  # 直前情報がそろっているレースだけ (学習・予想とも)
             ok = df.groupby("race_id")["sx_course"].transform(lambda s: s.notna().all())
+            tr, va, te = tr[ok.loc[tr.index]], va[ok.loc[va.index]], te[ok.loc[te.index]]
+        if a.set == "bc":  # オリジナル展示があるレースだけ (学習・予想とも)
+            ok = df.groupby("race_id")["ot_any"].transform("all")
             tr, va, te = tr[ok.loc[tr.index]], va[ok.loc[va.index]], te[ok.loc[te.index]]
         print(f"\n===== 予想 {t0}〜{t1} {te.race_id.nunique()}R / 学習 {tr.race_id.nunique()}R / 検証 {va.race_id.nunique()}R",
               flush=True)
@@ -154,12 +167,13 @@ if __name__ == "__main__":
     ap.add_argument("--db", required=True)
     ap.add_argument("--years", type=int, default=5)
     ap.add_argument("--days", type=int, default=730)
-    ap.add_argument("--set", choices=["morning", "late", "more"], default="morning")
+    ap.add_argument("--set", choices=["morning", "late", "more", "bc"], default="morning")
     ap.add_argument("--bi", help="parse_beforeinfo.py の出力 (late のとき)")
     ap.add_argument("--fan", help="more のとき: fan.csv.gz")
     ap.add_argument("--tide-hourly", help="more のとき: tide_hourly.csv.gz")
     ap.add_argument("--tide-hilo", help="more のとき: tide_hilo.csv.gz")
     ap.add_argument("--weather", help="more のとき: weather_bi.csv.gz")
+    ap.add_argument("--bc", nargs="*", help="bc のとき: bc_*.jsonl.gz")
     ap.add_argument("--only", type=int, help="--years 年のうち、この番目の1年だけ (0 = 一番古い年)")
     ap.add_argument("--models", help="この名前のモデルだけ (カンマ区切り)")
     ap.add_argument("--out", required=True)
